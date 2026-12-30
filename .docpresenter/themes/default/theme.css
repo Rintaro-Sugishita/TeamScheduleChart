@@ -1,0 +1,451 @@
+/* Default theme. Style tokens emitted by the renderer as class names are
+   resolved here, so a document never contains a literal colour or width. */
+
+:root {
+  --font-heading: "Noto Sans CJK JP", sans-serif;
+  /* 本文はゴシック。日本の設計書の慣行であり、画面でも紙でも読みやすい。
+     明朝にしたいテーマはこの 1 行を "Noto Serif CJK JP" に書き換える。 */
+  --font-body:    "Noto Sans CJK JP", sans-serif;
+  --font-mono:    "Noto Sans Mono CJK JP", monospace;
+
+  --rule-thin:  1px solid #7a7f87;
+  --rule-thick: 2px solid #2d3138;
+
+  --fill-shade:    #eef0f3;
+  --fill-changed:  #fff4d6;
+  --fill-pending:  #e8f1fb;
+  --fill-disabled: #f0f0f0;
+  --fill-removed:  #fdecea;
+  --fill-tint-1:   #f7f8fa;
+  --fill-tint-2:   #f2f6f4;
+
+  /* Row striping is the theme's call, not each table's. Transparent here
+     because a design document's tables are short and the header rule already
+     separates head from body; a theme that wants zebra rows redefines this
+     one token. */
+  --stripe: transparent;
+
+  /* The same four meanings as a table's fills, as text colour. Chosen to stay
+     legible in greyscale print, and paired with a second signal so the meaning
+     does not rest on colour alone. */
+  --text-changed:  #8a5a00;
+  --text-pending:  #1f5fa8;
+  --text-disabled: #767c85;
+  --text-removed:  #b3261e;
+
+  /* 差分の表示。著者が塗るのではなく、ビルドが Git から付ける（R13）。
+     色だけに頼らないよう、記号と網掛けを併用する。 */
+  --diff-added:   #e6f4e9;
+  --diff-changed: #fdf0d5;
+  --diff-removed: #fde8e8;
+  --diff-edge:    #2e7d32;
+
+  /* The page, for PDF. The theme owns the paper and the margins — a document
+     says what it is, not how wide the paper is. Read by the PDF writer through
+     getComputedStyle, so no CSS parser is needed to find them. */
+  --page-width:  210mm;
+  --page-height: 297mm;
+  --page-margin-top:    20mm;
+  --page-margin-right:  18mm;
+  --page-margin-bottom: 18mm;
+  --page-margin-left:   18mm;
+  /* The running foot: the page number, and what the document is. */
+  /* 結合セルがページをまたいだとき、続きの側に添える文字。
+     体裁なのでテーマが決める。空にすれば付かない。 */
+  --table-continued: "（続き）";
+  --page-foot-size: 8pt;
+  --page-foot-colour: #6b7280;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 10.5pt;
+  line-height: 1.9;
+  color: #1c1f24;
+  max-width: 48em;
+  margin: 3em auto;
+  padding: 0 1.5em;
+}
+
+h1, h2, h3, h4 { font-family: var(--font-heading); line-height: 1.5; margin: 2em 0 0.8em; }
+h1 { font-size: 1.7em; }
+h2 { font-size: 1.35em; border-bottom: var(--rule-thin); padding-bottom: 0.3em; }
+h3 { font-size: 1.1em; }
+code { font-family: var(--font-mono); font-size: 0.9em; background: var(--fill-tint-1); padding: 0 0.25em; }
+
+/* Code blocks. Wrapped rather than scrolled: a line that runs off the paper is
+   a line nobody reads, and a PDF has no scrollbar. */
+.dp-code {
+  margin: 1em 0; background: var(--fill-tint-1);
+  border: var(--rule-thin); border-left-width: 3px;
+}
+.dp-code-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5em;
+  padding: 0.25em 0.8em; border-bottom: 1px solid #dfe3e8;
+  font-family: var(--font-heading); font-size: 0.72em; color: #5a6270;
+}
+.dp-code-language { letter-spacing: 0.04em; }
+.dp-code > pre {
+  margin: 0; padding: 0.8em 1em; font-size: 0.85em; line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+pre > code { background: none; padding: 0; font-size: 1em; }
+
+/* Colours for highlighted code. Dark enough to stay apart in greyscale print,
+   and never the only signal: the code still reads as written without them. */
+.hljs-comment, .hljs-quote { color: #6a737d; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag, .hljs-meta .hljs-keyword { color: #a3236f; }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-meta .hljs-string { color: #1c6b2a; }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable.constant_ { color: #0b5cad; }
+.hljs-title, .hljs-title.function_, .hljs-section { color: #6639ba; }
+.hljs-title.class_, .hljs-type, .hljs-built_in { color: #8a4b00; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-name, .hljs-selector-class,
+.hljs-selector-id, .hljs-template-variable, .hljs-variable { color: #0b5cad; }
+.hljs-meta { color: #5a6270; }
+.hljs-deletion { color: #b3261e; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+
+/* Mermaid. The block carries both the drawing and its code; the author's
+   choice, written on the block, decides which the reader sees. */
+.dp-mermaid { margin: 1em 0; }
+.dp-mermaid[data-view="code"] > .dp-mermaid-diagram,
+.dp-mermaid[data-view="diagram"] > .dp-mermaid-code { display: none; }
+.dp-mermaid[data-view="both"] > .dp-mermaid-code { margin-top: 0.6em; }
+.dp-mermaid-diagram { text-align: center; }
+.dp-mermaid-diagram > svg { max-width: 100%; height: auto; }
+.dp-mermaid-code { margin: 0; text-align: left; }
+.dp-mermaid-pending {
+  font-family: var(--font-mono); font-size: 0.85em; line-height: 1.6; text-align: left;
+  background: var(--fill-tint-1); border: var(--rule-thin); border-left-width: 3px;
+  padding: 0.8em 1em; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
+}
+.dp-mermaid-error { color: #b3261e; font-family: var(--font-heading); font-size: 0.9em; }
+
+.dp-number { color: #5a6270; font-weight: 400; margin-right: 0.4em; }
+.dp-ref { color: #1f5fa8; text-decoration: none; border-bottom: 1px dotted currentColor; }
+
+/* Sheets. A `---` is a boundary between sheets, never a rule: on screen the
+   boundary is shown as a guide so the author can see where the page will
+   split, and in print it actually splits. */
+.dp-sheet + .dp-sheet {
+  border-top: 1px dashed #c3c8d0;
+  margin-top: 2.5em;
+  padding-top: 2.5em;
+  position: relative;
+}
+.dp-sheet + .dp-sheet::after {
+  content: "改ページ";
+  position: absolute; right: 0; top: -0.75em;
+  background: #fff; padding: 0 0.5em;
+  font-size: 0.7em; color: #98a0ab; font-family: var(--font-heading);
+}
+.dp-sheet > :first-child { margin-top: 0; }
+
+@media print {
+  .dp-sheet + .dp-sheet {
+    break-before: page;
+    border-top: none; margin-top: 0; padding-top: 0;
+  }
+  .dp-sheet + .dp-sheet::after { content: none; }
+}
+
+/* 表紙の見出し — frontmatter が持っている事実を、本文の前に一度だけ出す */
+.dp-cover { margin: 0 0 2.4em; padding-bottom: 1em; border-bottom: var(--rule-thin); }
+.dp-cover-fields {
+  display: grid; grid-template-columns: max-content 1fr; gap: 0.25em 1em;
+  margin: 0; font-family: var(--font-heading); font-size: 0.85em; color: #3a4048;
+}
+.dp-cover-fields dt { color: #6b7280; }
+.dp-cover-fields dd { margin: 0; }
+.dp-cover-head { display: none; }
+
+/* 紙の表紙。1 ページを使い切り、題名を上寄りに大きく、文書の事実を下に表で置く。
+   目次は次のページから始める。.dp-paged は PDF の組版が付ける印で、画面には付かない。 */
+.dp-paged .dp-cover {
+  display: flex; flex-direction: column; justify-content: space-between;
+  box-sizing: border-box; margin: 0; padding: 0; border: none;
+  /* ページの本文の高さちょうど。端数で次のページへこぼれないよう少しだけ詰める。 */
+  height: calc(var(--page-height) - var(--page-margin-top) - var(--page-margin-bottom) - 4px);
+}
+.dp-paged .dp-cover-head { display: block; margin-top: 62mm; }
+.dp-cover-number {
+  margin: 0 0 0.8em; font-family: var(--font-heading); font-size: 0.95em;
+  letter-spacing: 0.08em; color: #5a6270;
+}
+.dp-cover-title {
+  margin: 0; padding-bottom: 0.45em; border-bottom: var(--rule-thick);
+  font-family: var(--font-heading); font-size: 2.1em; font-weight: 700; line-height: 1.4; color: #1c1f24;
+}
+.dp-paged .dp-cover-fields {
+  align-self: flex-end; width: 62%; gap: 0; font-size: 0.9em;
+  border-top: var(--rule-thick);
+}
+.dp-paged .dp-cover-fields dt,
+.dp-paged .dp-cover-fields dd { padding: 0.45em 0.8em; border-bottom: var(--rule-thin); }
+.dp-paged .dp-cover-fields dt { background: var(--fill-tint-1); }
+.dp-paged .dp-cover + * { break-before: page; }
+/* 紙では余白が前のブロックとの間に残らないので、一覧の間は内側の余白で空ける。 */
+.dp-paged .dp-index + .dp-index { margin-top: 0; padding-top: 2.4em; }
+
+/* 前付け — 表紙の事実と目次。本文には書かれておらず、ビルドが組み立てる。
+   紙では 1 つのページにまとまり、本文はその次から 1 ページ目として数え直す。 */
+.dp-front { margin: 0 0 2.5em; }
+@media print { .dp-front { break-after: page; } }
+
+/* 目次。行数は見出しの数で決まり、ページ番号の欄は幅が固定である——番号を
+   書き込んでも行がずれないので、組んでから番号を入れて組み直せば必ず落ち着く。 */
+.dp-index { margin: 0; }
+.dp-index + .dp-index { margin-top: 1.8em; }
+.dp-index-title {
+  font-family: var(--font-heading); font-size: 1.1em; font-weight: 700;
+  margin: 0 0 0.8em; padding-bottom: 0.3em; border-bottom: var(--rule-thin);
+}
+.dp-index-line {
+  display: flex; align-items: baseline; gap: 0.5em;
+  text-decoration: none; color: inherit;
+  padding: 0.22em 0; font-size: 0.95em;
+}
+.dp-index-line[data-level="3"] { padding-left: 2em; font-size: 0.9em; color: #3a4048; }
+.dp-index-number {
+  font-family: var(--font-heading); font-variant-numeric: tabular-nums;
+  min-width: 2.4em; flex: 0 0 auto;
+}
+.dp-index-line[data-level="3"] .dp-index-number { min-width: 3em; }
+/* 図表一覧の番号は「図 1」。節番号より広く、下位の段はない。 */
+.dp-index-figures .dp-index-number { min-width: 4em; }
+/* 見出しとページ番号の間を点線でつなぐ。行が短いほど間が空くだけで、
+   どの行も同じ高さのままでいる。**擬似要素では描けない**——PDF は要素の箱を
+   読んで引くので、紙に出るものは要素でなければならない。 */
+.dp-index-text { flex: 0 1 auto; }
+.dp-index-lead {
+  flex: 1 1 auto; min-width: 1em; height: 0.7em;
+  border-bottom: 1px dotted #aeb4bd;
+}
+.dp-index-page {
+  flex: 0 0 auto; min-width: 2.2em; text-align: right;
+  font-family: var(--font-heading); font-variant-numeric: tabular-nums;
+}
+/* 画面には「ページ 12」が無い。欄は空のままなので詰め、行き先の無い点線も引かない。 */
+.dp-index-page:empty { min-width: 0; }
+.dp-index-line:has(.dp-index-page:empty) .dp-index-lead { display: none; }
+.dp-index-line:hover .dp-index-text { text-decoration: underline; }
+
+.dp-figure { margin: 1.8em 0; }
+/* 図の幅は著者の指示（`{width="60%"}`）で、`.dp-figure-body` の style に出る。
+   画像はその枠に合わせる——版面より大きい画像が紙からはみ出さないように。 */
+.dp-figure-body img { display: block; max-width: 100%; height: auto; }
+/* 寄せ。既定は左のままにしてある——既にある文書の見え方を変えないため。 */
+.dp-figure[data-align="center"] { text-align: center; }
+.dp-figure[data-align="center"] > .dp-figure-body { margin-left: auto; margin-right: auto; }
+.dp-figure[data-align="right"] { text-align: right; }
+.dp-figure[data-align="right"] > .dp-figure-body { margin-left: auto; }
+.dp-figure[data-align="left"] > .dp-figure-body { margin-right: auto; }
+.dp-caption { font-family: var(--font-heading); font-size: 0.9em; color: #3a4048; margin-top: 0.6em; text-align: center; }
+/* 題名は中央が既定。図そのものを寄せたときだけ、題名も同じ側へ寄せる。 */
+.dp-figure[data-align="left"] > .dp-caption { text-align: left; }
+.dp-figure[data-align="right"] > .dp-caption { text-align: right; }
+.dp-caption .dp-number { color: #1c1f24; font-weight: 600; }
+/* A table's title is above it, so its space is below. */
+.dp-figure[data-kind="table"] > .dp-caption { margin: 0 0 0.6em; }
+.dp-missing { color: #b3261e; font-family: var(--font-heading); }
+.dp-unrendered {
+  font-family: var(--font-mono); font-size: 0.8em; line-height: 1.6;
+  background: var(--fill-tint-1); border: var(--rule-thin); border-left-width: 3px;
+  padding: 0.8em 1em; overflow-x: auto; white-space: pre-wrap;
+}
+
+/* Meaning tokens in running text ------------------------------------------ */
+.dp-text-changed  { color: var(--text-changed); background: var(--fill-changed); }
+.dp-text-pending  { color: var(--text-pending); border-bottom: 1px dashed currentColor; }
+.dp-text-disabled { color: var(--text-disabled); }
+.dp-text-removed  { color: var(--text-removed); text-decoration: line-through; }
+
+/* Tables ------------------------------------------------------------------ */
+/* A table written inline in the prose is a table: it takes the same rules as an
+   imported one, so that the choice of where to keep it is not a choice of how
+   it looks. */
+.dp-table, .dp-prose table { border-collapse: collapse; width: 100%; font-size: 0.9em; font-family: var(--font-heading); }
+.dp-table th, .dp-table td, .dp-prose table th, .dp-prose table td {
+  border: var(--rule-thin); padding: 0.35em 0.6em; vertical-align: top;
+  /* A minimum, so an empty row is still a row. */
+  height: 1.6em;
+}
+.dp-table thead th, .dp-prose table thead th {
+  background: var(--fill-shade); font-weight: 600;
+  /* ヘッダ下の罫線はテーマが引く。表ごとに指定させない。 */
+  border-bottom: var(--rule-thick);
+}
+/* A cell's own fill sits on the <td> and so still wins over the stripe. */
+.dp-table tbody tr:nth-child(even), .dp-prose table tbody tr:nth-child(even) { background: var(--stripe); }
+
+.dp-align-left   { text-align: left; }
+.dp-align-center { text-align: center; }
+.dp-align-right  { text-align: right; }
+
+.dp-bottom-thick { border-bottom: var(--rule-thick); }
+.dp-right-thick  { border-right:  var(--rule-thick); }
+.dp-bottom-double { border-bottom: 3px double #2d3138; }
+
+.dp-fill-changed  { background: var(--fill-changed); }
+.dp-fill-pending  { background: var(--fill-pending); }
+.dp-fill-disabled { background: var(--fill-disabled); }
+.dp-fill-removed  { background: var(--fill-removed); }
+.dp-fill-shade    { background: var(--fill-shade); }
+.dp-fill-tint-1   { background: var(--fill-tint-1); }
+.dp-fill-tint-2   { background: var(--fill-tint-2); }
+
+.dp-cell-block ul { margin: 0; padding-left: 1.2em; }
+.dp-cell-block p { margin: 0; }
+
+/* Diagrams ---------------------------------------------------------------- */
+.dp-diagram { max-width: 100%; height: auto; display: block; margin: 0 auto; font-family: var(--font-heading); }
+
+.dp-diagram .dp-node > rect,
+.dp-diagram .dp-node > ellipse,
+.dp-diagram .dp-node > polygon,
+.dp-diagram .dp-node > path {
+  /* The author's colours arrive as custom properties on the group; the theme
+     supplies the default for each. */
+  fill: var(--dp-fill, #fff);
+  stroke: var(--dp-line, #3a4048);
+  /* The thickness is the author's too, when they wrote one. */
+  stroke-width: var(--dp-weight, 1.4);
+}
+.dp-diagram .dp-label { font-size: 14px; fill: var(--dp-text, #1c1f24); }
+/* A label with no outline. */
+.dp-diagram .dp-shape-text .dp-label { font-size: 14px; }
+
+.dp-diagram .dp-shape-group > rect { fill: var(--fill-tint-1); stroke: #b6bcc5; }
+
+/* A line standing on its own. It has no inside, so it is stroke and nothing
+   else; its arrowheads take the line's own colour rather than the fill every
+   other shape's marks get. */
+/* 入れ物が自分で描くもの：タブの見出しと、切れている印のバー。図形の輪郭とは
+   別の群れに入っているので、上の既定（白塗り・輪郭線）は当たらない。 */
+.dp-diagram .dp-page-tab { fill: #eceef1; stroke: #c8ccd2; stroke-width: 1; }
+.dp-diagram .dp-page-tab-on { fill: #ffffff; stroke: #aeb4bd; }
+.dp-diagram .dp-page-tab-label { font-size: 12px; fill: #3a4048; }
+.dp-diagram .dp-scroll-track { fill: #f2f3f5; stroke: none; }
+.dp-diagram .dp-scroll-thumb { fill: #c8ccd2; stroke: none; }
+
+.dp-diagram .dp-shape-line > path { fill: none; }
+.dp-diagram .dp-shape-line > polygon {
+  fill: var(--dp-line, #3a4048); stroke: none;
+}
+.dp-diagram .dp-shape-line.dp-line-dashed > path { stroke-dasharray: 6 4; }
+
+/* Parts: a picture with its name under it. The picture takes the outline
+   colour, so a part sits in the same palette as the shapes around it. */
+.dp-diagram .dp-part-art { color: var(--dp-line, #4a5058); }
+.dp-diagram .dp-missing-part { fill: #b3261e; font-size: 20px; }
+
+/* A label takes the document's inline formatting, so a run of code in one is
+   set in the same face as code in the text. */
+.dp-diagram .dp-code { font-family: var(--font-mono); font-size: 0.92em; }
+.dp-diagram .dp-group-label { font-size: 12px; fill: #6b7280; }
+
+.dp-diagram .dp-cylinder-lid, .dp-diagram .dp-note-fold {
+  fill: none; stroke: var(--dp-line, #3a4048); stroke-width: var(--dp-weight, 1.4);
+}
+
+.dp-diagram .dp-class-pending  > rect, .dp-diagram .dp-class-pending  > polygon { fill: var(--fill-pending); }
+.dp-diagram .dp-class-disabled > rect, .dp-diagram .dp-class-disabled > polygon { fill: var(--fill-disabled); }
+.dp-diagram .dp-class-removed  > rect, .dp-diagram .dp-class-removed  > polygon { fill: var(--fill-removed); }
+.dp-diagram .dp-class-changed  > rect, .dp-diagram .dp-class-changed  > polygon { fill: var(--fill-changed); }
+
+.dp-diagram .dp-edge :is(polyline, .dp-edge-line) { stroke: #3a4048; stroke-width: 1.4; fill: none; stroke-linejoin: round; }
+.dp-diagram .dp-arrow { fill: #3a4048; stroke: none; }
+.dp-diagram .dp-line-dashed :is(polyline, .dp-edge-line) { stroke-dasharray: 6 4; }
+.dp-diagram .dp-shape-group.dp-line-dashed > rect { stroke-dasharray: 6 4; }
+.dp-diagram .dp-edge-plate { fill: #fff; stroke: none; }
+.dp-diagram .dp-edge-label { font-size: 12px; fill: #3a4048; }
+
+/* Image overlays ---------------------------------------------------------- */
+/* 注釈の座標は画像の画素で、位置は「画素 × --dp-overlay-scale」で書かれる。縮めた倍率は画面側が
+   測って入れる（dp-overlay-fit が付く）。付いていなければ倍率は 1 なので、画像は縮めない——
+   `.dp-figure-body img` の max-width: 100% より強く書き、狭い画面では図の枠が横に流れる。 */
+.dp-overlay { position: relative; display: inline-block; line-height: 0; }
+.dp-overlay .dp-overlay-image { display: block; max-width: none; height: auto; }
+.dp-overlay.dp-overlay-fit { max-width: 100%; }
+.dp-overlay.dp-overlay-fit .dp-overlay-image { max-width: 100%; }
+.dp-figure-body:has(> .dp-overlay) { max-width: 100%; overflow-x: auto; }
+.dp-callout-leader { position: absolute; overflow: visible; }
+.dp-callout-leader line { stroke: #b3261e; stroke-width: 1.5; }
+.dp-callout {
+  position: absolute; transform: translate(-50%, -50%);
+  font-family: var(--font-heading); font-size: 12px; line-height: 1.6;
+  color: #b3261e; background: #fff; border: 1.5px solid #b3261e; border-radius: 50%;
+  width: 1.6em; height: 1.6em; text-align: center;
+}
+.dp-callouts {
+  font-family: var(--font-heading); font-size: 0.9em;
+  list-style: none; padding-left: 0; margin-top: 0.8em;
+}
+.dp-callouts .dp-callout-marker { color: #b3261e; margin-right: 0.4em; }
+
+/* 変更箇所の表示 — 差分から自動で付く（design/diff-marking.md） --------------- */
+.dp-diff-added   { background: var(--diff-added); }
+.dp-diff-changed { background: var(--diff-changed); }
+.dp-diff-removed { background: var(--diff-removed); text-decoration: line-through; }
+
+/* 本文と図表は、色に加えて左の帯で示す。白黒印刷でも位置が分かる。 */
+.dp-prose.dp-diff-added, .dp-prose.dp-diff-changed,
+.dp-figure.dp-diff-added, .dp-figure.dp-diff-changed,
+h1.dp-diff-added, h2.dp-diff-added, h3.dp-diff-added, h4.dp-diff-added,
+h1.dp-diff-changed, h2.dp-diff-changed, h3.dp-diff-changed, h4.dp-diff-changed {
+  border-left: 3px solid #7a7f87;
+  padding-left: 0.6em;
+  margin-left: -0.9em;
+}
+.dp-prose.dp-diff-added::before, .dp-figure.dp-diff-added::before {
+  content: "＋"; color: #2e7d32; font-family: var(--font-heading);
+  font-size: 0.8em; float: right;
+}
+.dp-prose.dp-diff-changed::before, .dp-figure.dp-diff-changed::before {
+  content: "＊"; color: #8a5a00; font-family: var(--font-heading);
+  font-size: 0.8em; float: right;
+}
+
+/* 消えたもの（--show-removed strike のときだけ出る）。取り消し線と、破線の帯で示す。 */
+.dp-prose.dp-diff-removed {
+  border-left: 3px dashed #b3261e;
+  padding-left: 0.6em;
+  margin-left: -0.9em;
+  color: #6b4040;
+}
+.dp-prose.dp-diff-removed * { text-decoration: inherit; }
+.dp-prose.dp-diff-removed::before {
+  content: "－"; color: #b3261e; font-family: var(--font-heading);
+  font-size: 0.8em; float: right; text-decoration: none;
+}
+.dp-table tr.dp-diff-removed td { background: var(--diff-removed); color: #6b4040; }
+.dp-table del, .dp-diff-gone del { text-decoration: line-through; text-decoration-color: #b3261e; }
+.dp-table .dp-diff-was { color: #6b4040; }
+.dp-diff-gone {
+  margin: 0.4em 0 0; font-size: 0.85em; font-family: var(--font-heading); color: #3a4048;
+  display: flex; flex-wrap: wrap; gap: 0.3em 0.6em; align-items: baseline;
+}
+.dp-diff-gone del { background: var(--diff-removed); padding: 0 0.3em; }
+
+/* 図の中では、塗りは図形自身のものなので枠線で示す。 */
+.dp-diagram .dp-diff-added > rect, .dp-diagram .dp-diff-added > polygon,
+.dp-diagram .dp-diff-added > path, .dp-diagram .dp-diff-added > ellipse {
+  stroke: var(--diff-edge); stroke-width: 2.4;
+}
+.dp-diagram .dp-diff-changed > rect, .dp-diagram .dp-diff-changed > polygon,
+.dp-diagram .dp-diff-changed > path, .dp-diagram .dp-diff-changed > ellipse {
+  stroke: #8a5a00; stroke-width: 2.4;
+}
+.dp-diagram .dp-edge.dp-diff-added :is(polyline, .dp-edge-line),
+.dp-diagram .dp-edge.dp-diff-changed :is(polyline, .dp-edge-line) { stroke-width: 2.4; }
+.dp-diagram .dp-edge.dp-diff-added :is(polyline, .dp-edge-line) { stroke: var(--diff-edge); }
+.dp-diagram .dp-edge.dp-diff-changed :is(polyline, .dp-edge-line) { stroke: #8a5a00; }
+
+.dp-diff-legend {
+  display: flex; gap: 0.8em; align-items: baseline; flex-wrap: wrap;
+  margin: 2.4em 0 0; padding-top: 0.8em; border-top: var(--rule-thin);
+  font-family: var(--font-heading); font-size: 0.8em; color: #3a4048;
+}
+.dp-diff-legend .dp-diff-from { color: #6b7280; }
+.dp-diff-legend .dp-diff-key { padding: 0.1em 0.6em; border: var(--rule-thin); }

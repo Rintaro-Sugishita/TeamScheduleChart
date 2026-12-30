@@ -1,0 +1,15 @@
+# 保存する設定（%APPDATA%\TeamScheduleChart\settings.json）
+
+| 対象 | 項目 | 説明 |
+|------|------|------|
+| 接続 | `TenantId` | Entra テナントの ID |
+| ^ | `ClientId` | 登録したアプリの ID |
+| チーム | `Id` | チームの識別子（GUID） |
+| ^ | `Name` | チーム名 |
+| ^ | `Order` | チームの表示順 |
+| メンバー | `UserId` | Entra のユーザー ID |
+| ^ | `Mail` | メールアドレス。空き時間取得で使う |
+| ^ | `DisplayName` | 利用者が付けた表示名。空なら Entra の表示名を使う |
+| ^ | `Order` | チーム内の表示順 |
+| 表示 | `HideNonWorkingDays` | 予定のない非稼働日を隠すか |
+| ^ | `LastTeamId` / `LastViewMode` | 前回開いていたチームと表示単位 |

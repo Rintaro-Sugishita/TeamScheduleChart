@@ -1,0 +1,15 @@
+flow {
+  drop    ([ドロップ])
+  confirm {変更を確認}
+  update  [更新を送信]
+  result  {成功？}
+  reload  [予定を読み直す]
+  restore [元の位置に戻す]
+
+  drop    --> confirm
+  confirm --> update  "変更する"
+  confirm --> restore "やめる"
+  update  --> result
+  result  --> reload  "はい"
+  result  --> restore "いいえ"
+}

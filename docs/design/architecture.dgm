@@ -1,0 +1,24 @@
+flow LR {
+  wm           [WorkManage]
+  holidays     [(非稼働日\nholidays)]
+  settings     [(チーム・表示設定\nsettings.json)]
+  ui           [画面\nTeamScheduleChart]
+  core         [予定・チームの処理\nTeamScheduleChart.Core]
+  graph_client [Graph 接続\nTeamScheduleChart.Graph]
+  entra        [サインイン\nMicrosoft Entra ID]
+  graph_api    [予定\nMicrosoft Graph]
+
+  group app "TeamScheduleChart" TB {
+    ui
+    core
+    graph_client
+  }
+
+  wm           --> ui "ボタンで起動"
+  holidays     --> core
+  settings     <--> core
+  ui           --> core
+  core         --> graph_client
+  graph_client --> entra
+  graph_client <--> graph_api
+}

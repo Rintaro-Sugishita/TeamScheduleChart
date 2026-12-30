@@ -1,0 +1,17 @@
+flow {
+  start        ([期間・チームを選択])
+  self         {自分の予定？}
+  detail       [詳細取得]
+  allowed      {読めた？}
+  free_busy    [空き時間取得]
+  show_detail  [詳細付きで表示]
+  show_limited [分かる範囲だけ表示]
+
+  start     --> self
+  self      --> show_detail "はい"
+  self      --> detail      "いいえ"
+  detail    --> allowed
+  allowed   --> show_detail "はい"
+  allowed   --> free_busy   "権限なし"
+  free_busy --> show_limited
+}
