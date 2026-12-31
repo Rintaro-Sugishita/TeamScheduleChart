@@ -344,7 +344,7 @@ public class GraphTests
         public Task<string> GetTokenAsync(CancellationToken ct) => Task.FromResult("token");
         public Task SignOutAsync() => Task.CompletedTask;
 
-        public Task SignInAsync(string mail, CancellationToken ct)
+        public Task SignInAsync(CancellationToken ct)
         {
             Interactive++;
             IsSignedIn = true;

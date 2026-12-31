@@ -59,7 +59,7 @@ public sealed class OutlookCalendarProvider(
         }
         if (interactive)
         {
-            await signIn.SignInAsync(mail, ct);
+            await signIn.SignInAsync(ct);
             signedIn = await client.GetProfileAsync(ct);
             if (GraphCalendarClient.OwnsMail(signedIn, mail)) return (client, GraphCalendarClient.ToUserInfo(signedIn));
         }

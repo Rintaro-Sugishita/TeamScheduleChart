@@ -11,7 +11,7 @@ public interface IGraphSignIn
     Task<bool> TrySilentAsync(string mail, CancellationToken ct);
 
     /// <summary>ブラウザーを開いてサインインさせる。</summary>
-    Task SignInAsync(string mail, CancellationToken ct);
+    Task SignInAsync(CancellationToken ct);
 
     Task<string> GetTokenAsync(CancellationToken ct);
 
@@ -72,13 +72,13 @@ public sealed class MsalSignIn : IGraphSignIn
         }
     }
 
-    public async Task SignInAsync(string mail, CancellationToken ct)
+    public async Task SignInAsync(CancellationToken ct)
     {
         await _cache.Value;
         try
         {
+            // メールアドレスとサインイン名が違う組織もあるので、アカウントは決め打ちせず画面で選ばせる
             var result = await _app.AcquireTokenInteractive(Scopes)
-                .WithLoginHint(mail)
                 .WithUseEmbeddedWebView(false)
                 .WithSystemWebViewOptions(new SystemWebViewOptions
                 {
