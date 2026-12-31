@@ -33,6 +33,9 @@ public interface ICalendarProvider
     Task<(ICalendarClient Client, UserInfo Me)> ConnectAsync(
         IReadOnlyDictionary<string, string> values, bool interactive, CancellationToken ct);
 
+    /// <summary>組織の管理者に接続の承認を頼む文。承認の仕組みが無ければ null。</summary>
+    string? GetApprovalRequest(IReadOnlyDictionary<string, string> values) => null;
+
     /// <summary>保存してあるサインインの情報を消す。</summary>
     Task SignOutAsync(IReadOnlyDictionary<string, string> values);
 }
@@ -80,6 +83,10 @@ public sealed class CalendarConnector(IReadOnlyList<ICalendarProvider> providers
     public IReadOnlyList<ICalendarProvider> Providers { get; } = providers;
 
     public ICalendarProvider Current => Providers.FirstOrDefault(p => p.Id == settings.Provider) ?? Providers[0];
+
+    /// <summary>管理者に接続の承認を頼む文。設定が足りないか、承認が要らない種類なら null。</summary>
+    public string? ApprovalRequest =>
+        settings.ConnectionOf(Current.Id) is var values && Current.Validate(values) is null ? Current.GetApprovalRequest(values) : null;
 
     /// <summary>接続する。中止のほかは例外にせず、結果の Problem に入れる。</summary>
     public async Task<CalendarConnection> ConnectAsync(bool interactive, CancellationToken ct)

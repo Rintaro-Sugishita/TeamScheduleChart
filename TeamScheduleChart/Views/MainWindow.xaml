@@ -4,6 +4,7 @@
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         xmlns:chart="clr-namespace:FrostNova.TimeRangeChart.Wpf;assembly=FrostNova.TimeRangeChart.Wpf"
         xmlns:core="clr-namespace:TeamScheduleChart.Core;assembly=TeamScheduleChart.Core"
+        xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
         xmlns:fn="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls"
         xmlns:views="clr-namespace:TeamScheduleChart.Views"
         xmlns:vm="clr-namespace:TeamScheduleChart.ViewModels"
@@ -439,11 +440,24 @@
                     </Style>
                 </Border.Style>
                 <StackPanel MaxWidth="620" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock FontSize="15" Text="{Binding ConnectionText}" TextAlignment="Center" TextWrapping="Wrap" />
+                    <!-- エラーの番号を問い合わせに使えるよう、選んでコピーできるようにする -->
+                    <TextBox FontSize="15" MaxHeight="360" IsReadOnly="True" BorderThickness="0" Background="Transparent" att:TextBoxEx.IsClearButtonShow="False"
+                             Text="{Binding ConnectionText, Mode=OneWay}" TextAlignment="Center" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="接続の状態" />
                     <StackPanel Margin="0,14,0,0" HorizontalAlignment="Center" Orientation="Horizontal">
                         <Button Style="{StaticResource PrimaryButton}" Margin="4,0" Content="{Binding ConnectText}" Click="OnConnectClick"
                                 Visibility="{Binding CanConnect, Converter={StaticResource BoolToVisibility}}" />
                         <Button Margin="4,0" Content="設定を開く" Click="OnSettingsClick" Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Margin="4,0" Content="管理者への依頼文をコピー" ToolTip="{Binding ApprovalRequest}" Click="OnCopyRequestClick">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ApprovalRequest}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                         <Button Margin="4,0" Content="キャンセル" Command="{Binding CancelConnectCommand}"
                                 Visibility="{Binding IsConnecting, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>

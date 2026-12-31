@@ -26,6 +26,7 @@ run.cmd
 1. Microsoft Entra 管理センターでアプリを登録し、「モバイル アプリケーションとデスクトップ アプリケーション」のリダイレクト URI に `http://localhost` を加えます。
 2. Microsoft Graph の委任されたアクセス許可に、`User.Read`、`Calendars.Read`、`Calendars.Read.Shared` を加えます。組織によっては管理者の同意が必要です。
 3. アプリの設定の「接続」で、テナント ID・クライアント ID・自分のメールアドレスを入力して保存します。
+   「管理者の承認が必要」と表示されたら、アプリの「管理者への依頼文をコピー」で、承認用の URL を含む文を管理者に送れます。
 4. 設定の「チーム」で、メンバーをメールアドレスで追加します。名前の検索には `User.ReadBasic.All` が要るため、今のところ使えません。
 
 入力した内容は `%APPDATA%\TeamScheduleChart\settings.json` に保存します。リポジトリには含めないでください。

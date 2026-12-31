@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using FrostNova.TimeRangeChart.Wpf;
@@ -46,6 +48,21 @@ public partial class MainWindow : Window
         await ConnectAsync(interactive: true);
         // サインインで前に出たブラウザーから戻す
         Activate();
+    }
+
+    private void OnCopyRequestClick(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        try
+        {
+            Clipboard.SetText(ViewModel.ApprovalRequest!);
+            button.Content = "依頼文をコピーしました";
+        }
+        catch (COMException)
+        {
+            // ほかのアプリがクリップボードを使っている
+            button.Content = "コピーできませんでした。もう一度押してください";
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

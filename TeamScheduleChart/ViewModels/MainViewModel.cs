@@ -71,13 +71,16 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>接続の途中か。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanConnect))]
+    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanConnect), nameof(ApprovalRequest))]
     public partial bool IsConnecting { get; set; }
 
     [ObservableProperty] public partial string? ConnectionText { get; set; }
 
     /// <summary>表示の途中で、サインインの期限が切れたか。</summary>
     [ObservableProperty] public partial bool IsSignInExpired { get; set; }
+
+    /// <summary>管理者に接続の承認を頼む文。要らなければ null。</summary>
+    public string? ApprovalRequest => _connector.ApprovalRequest;
 
     public bool IsIdle => !IsConnecting;
     public bool CanConnect => IsIdle && _connection.State is ConnectionState.SignInRequired or ConnectionState.Failed;
@@ -177,7 +180,11 @@ public sealed partial class MainViewModel : ObservableObject
         if (IsConnecting) return null;
         var cts = _connecting = new CancellationTokenSource();
         IsConnecting = true;
-        ConnectionText = interactive && !_connector.Current.IsSample ? "ブラウザーが開いたら、サインインしてください。" : "接続しています…";
+        ConnectionText = !interactive || _connector.Current.IsSample ? "接続しています…"
+            : "ブラウザーが開いたら、サインインしてください。"
+            // 承認待ちの画面で止まると、アプリには何も返ってこない
+            + (ApprovalRequest is null ? "" : "\n\n「管理者の承認が必要」と表示されたら、管理者が承認するまで先へは進めません。"
+                + "その画面にアプリへ戻るリンクがあれば、押すと詳しい理由をここに表示します。無ければ「キャンセル」を押し、管理者に依頼してください。");
         try
         {
             var connection = await _connector.ConnectAsync(interactive, cts.Token);

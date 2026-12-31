@@ -21,6 +21,7 @@ public interface IGraphSignIn
 /// <summary>MSAL によるサインイン。トークンは、Windows の利用者ごとの鍵で暗号化して保存する。</summary>
 public sealed class MsalSignIn : IGraphSignIn
 {
+    internal const string RedirectUri = "http://localhost";
     internal const string WriteScope = "Calendars.ReadWrite";
     internal const string SearchScope = "User.ReadBasic.All";
 
@@ -44,7 +45,7 @@ public sealed class MsalSignIn : IGraphSignIn
     {
         _app = PublicClientApplicationBuilder.Create(clientId)
             .WithAuthority(AzureCloudInstance.AzurePublic, tenantId)
-            .WithRedirectUri("http://localhost")
+            .WithRedirectUri(RedirectUri)
             .Build();
         _cache = new Lazy<Task>(async () =>
         {
@@ -93,7 +94,7 @@ public sealed class MsalSignIn : IGraphSignIn
         }
         catch (MsalException ex) when (!ct.IsCancellationRequested)
         {
-            throw new InvalidOperationException($"サインインできませんでした。{ex.Message}", ex);
+            throw new InvalidOperationException(SignInError.Describe(ex), ex);
         }
         catch (MsalException)
         {
@@ -113,9 +114,13 @@ public sealed class MsalSignIn : IGraphSignIn
         {
             return (await _app.AcquireTokenSilent(Scopes, _account).ExecuteAsync(ct)).AccessToken;
         }
-        catch (MsalUiRequiredException)
+        catch (MsalUiRequiredException ex)
         {
-            throw new CalendarSignInRequiredException("サインインの有効期限が切れました。");
+            throw new CalendarSignInRequiredException(SignInError.Describe(ex));
+        }
+        catch (MsalException ex)
+        {
+            throw new InvalidOperationException(SignInError.Describe(ex), ex);
         }
     }
 

@@ -242,6 +242,24 @@ public class GraphTests
         Assert.Single(_graph.Requests);
     }
 
+    [Theory]
+    [InlineData("consent_required", "AADSTS90094: The grant requires admin permission.", "（AADSTS90094）。管理者の承認が必要です")]
+    [InlineData("access_denied", "Unknown error", "（access_denied）。アクセス許可への同意が得られていません")]
+    [InlineData("server_error", "AADSTS99999: ???", "（AADSTS99999）。\n\nAADSTS99999: ???")]
+    public void サインインのエラーは番号と次にすることを示す(string error, string message, string expected) =>
+        Assert.Contains(expected, SignInError.Describe(new Microsoft.Identity.Client.MsalServiceException(error, message)));
+
+    [Fact]
+    public void 管理者への依頼文に承認用のURLを入れる()
+    {
+        var text = Connector(Settings(), new FakeSignIn()).ApprovalRequest!;
+        Assert.Contains("https://login.microsoftonline.com/contoso.com/v2.0/adminconsent?client_id=" + Guid.Empty, text);
+        Assert.Contains("scope=https%3A%2F%2Fgraph.microsoft.com%2FUser.Read%20", text);
+        Assert.Contains("offline_access&redirect_uri=http%3A%2F%2Flocalhost", text);
+        Assert.DoesNotContain("me@example.com", text);
+        Assert.Null(Connector(Settings(mail: ""), new FakeSignIn()).ApprovalRequest);
+    }
+
     [Fact]
     public async Task 設定が足りなければ接続しに行かない()
     {

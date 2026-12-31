@@ -68,6 +68,24 @@ public sealed class OutlookCalendarProvider(
             : $"設定したメールアドレス（{mail}）と違うアカウント（{GraphCalendarClient.ToUserInfo(signedIn).Mail}）でサインインしています。");
     }
 
+    public string GetApprovalRequest(IReadOnlyDictionary<string, string> values)
+    {
+        // MSAL は openid などの 3 つを必ず一緒に求めるので、承認にも含める
+        var scopes = string.Join(" ", MsalSignIn.Scopes.Select(s => "https://graph.microsoft.com/" + s)) + " openid profile offline_access";
+        return $"""
+            TeamScheduleChart（チームの予定表を表示する Windows アプリ）の利用に、管理者の同意をお願いします。
+
+            クライアント ID: {values[ClientId]}
+            テナント ID: {values[TenantId]}
+            アクセス許可（Microsoft Graph、委任）: {string.Join("、", MsalSignIn.Scopes)}
+
+            次の URL を管理者のアカウントで開き、承認してください。
+            https://login.microsoftonline.com/{Uri.EscapeDataString(values[TenantId])}/v2.0/adminconsent?client_id={values[ClientId]}&scope={Uri.EscapeDataString(scopes)}&redirect_uri={Uri.EscapeDataString(MsalSignIn.RedirectUri)}
+
+            承認の後に開く http://localhost のページは表示できませんが、アドレスに「admin_consent=True」があり「error」が無ければ、承認は済んでいます。
+            """;
+    }
+
     public Task SignOutAsync(IReadOnlyDictionary<string, string> values) =>
         Validate(values) is null ? GetSignIn(values).SignOutAsync() : Task.CompletedTask;
 
