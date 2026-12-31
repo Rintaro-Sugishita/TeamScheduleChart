@@ -10,6 +10,9 @@ public interface ICalendarClient
 {
     Task<UserInfo> GetMeAsync(CancellationToken ct);
 
+    /// <summary>名前では検索できず、メールアドレスを丸ごと指定するしかないか。</summary>
+    bool FindsUsersByMailOnly => false;
+
     Task<IReadOnlyList<UserInfo>> SearchUsersAsync(string query, CancellationToken ct);
 
     /// <summary>詳細取得。読む権限が無ければ <see cref="CalendarAccessDeniedException"/>。</summary>

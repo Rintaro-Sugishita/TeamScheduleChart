@@ -10,6 +10,7 @@ public sealed partial class UserSearch(ICalendarClient client, Func<UserInfo, st
 {
     private CancellationTokenSource _searching = new();
 
+    public string Hint => client.FindsUsersByMailOnly ? "メールアドレス" : "名前かメールアドレス";
     public ObservableCollection<UserInfo> Results { get; } = [];
     [ObservableProperty] public partial string Query { get; set; } = "";
     [ObservableProperty] public partial string Message { get; set; } = "";
@@ -25,7 +26,7 @@ public sealed partial class UserSearch(ICalendarClient client, Func<UserInfo, st
         Results.Clear();
         if (string.IsNullOrWhiteSpace(Query))
         {
-            Message = "名前かメールアドレスを入力してください。";
+            Message = $"{Hint}を入力してください。";
             return;
         }
         Message = "検索しています…";
@@ -34,7 +35,9 @@ public sealed partial class UserSearch(ICalendarClient client, Func<UserInfo, st
             var users = await client.SearchUsersAsync(Query.Trim(), cts.Token);
             if (cts.IsCancellationRequested) return;
             foreach (var user in users) Results.Add(user);
-            Message = users.Count == 0 ? "見つかりませんでした。" : "";
+            Message = users.Count > 0 ? ""
+                : client.FindsUsersByMailOnly ? "名前では検索できません。メールアドレスを最後まで入力してください。"
+                : "見つかりませんでした。";
         }
         catch (OperationCanceledException)
         {

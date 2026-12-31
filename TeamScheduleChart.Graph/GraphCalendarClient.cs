@@ -10,8 +10,9 @@ namespace TeamScheduleChart.Graph;
 /// <summary>Microsoft Graph の予定表。</summary>
 /// <param name="getToken">要求ごとに呼び、有効なアクセストークンを受け取る。</param>
 /// <param name="zone">終日の予定の日付を決めるタイムゾーン。</param>
+/// <param name="canSearch">組織のユーザーを検索する権限があるか。</param>
 public sealed class GraphCalendarClient(
-    HttpClient http, Func<CancellationToken, Task<string>> getToken, TimeZoneInfo zone) : ICalendarClient
+    HttpClient http, Func<CancellationToken, Task<string>> getToken, TimeZoneInfo zone, bool canSearch = true) : ICalendarClient
 {
     private const string Root = "https://graph.microsoft.com/v1.0/";
     private const string UserFields = "id,displayName,mail,userPrincipalName";
@@ -26,8 +27,11 @@ public sealed class GraphCalendarClient(
     internal Task<GraphUser> GetProfileAsync(CancellationToken ct) =>
         SendAsync<GraphUser>(HttpMethod.Get, $"me?$select={UserFields}", null, ct);
 
+    public bool FindsUsersByMailOnly => !canSearch;
+
     public async Task<IReadOnlyList<UserInfo>> SearchUsersAsync(string query, CancellationToken ct)
     {
+        if (!canSearch) return await FindByMailAsync(query, ct);
         var text = query.Replace("\\", "\\\\").Replace("\"", "\\\"");
         var search = Uri.EscapeDataString(string.Join(" OR ",
             new[] { "displayName", "mail", "userPrincipalName" }.Select(f => $"\"{f}:{text}\"")));
@@ -36,6 +40,19 @@ public sealed class GraphCalendarClient(
             $"users?$search={search}&$select={UserFields}&$top=25", null, ct, ("ConsistencyLevel", "eventual"));
         return [.. page.Value.Select(ToUserInfo)];
     }
+
+    /// <summary>入力されたメールアドレスの人がいるものとして返す。予定の取得は、ID の代わりにアドレスでもできる。</summary>
+    private async Task<IReadOnlyList<UserInfo>> FindByMailAsync(string mail, CancellationToken ct)
+    {
+        if (mail.Split('@') is not [{ Length: > 0 } name, { Length: > 0 }] || mail.Any(char.IsWhiteSpace)) return [];
+        // 自分は ID で見分けるので、アドレスで足しても ID を持たせる
+        var me = await GetProfileAsync(ct);
+        return OwnsMail(me, mail) ? [ToUserInfo(me)] : [new UserInfo(mail.ToLowerInvariant(), name, mail)];
+    }
+
+    internal static bool OwnsMail(GraphUser user, string mail) =>
+        mail.Equals(user.Mail, StringComparison.OrdinalIgnoreCase)
+        || mail.Equals(user.UserPrincipalName, StringComparison.OrdinalIgnoreCase);
 
     public async Task<IReadOnlyList<ScheduleEvent>> GetDetailsAsync(
         string userId, DateTime startUtc, DateTime endUtc, CancellationToken ct)

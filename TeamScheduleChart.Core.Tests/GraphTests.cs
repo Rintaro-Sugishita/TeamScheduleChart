@@ -197,6 +197,26 @@ public class GraphTests
         Assert.Contains("eventual", _graph.Requests[0].Headers);
     }
 
+    [Fact]
+    public async Task 検索の権限が無ければメールアドレスをそのまま使う()
+    {
+        Assert.DoesNotContain("User.ReadBasic.All", MsalSignIn.Scopes);
+        var client = new GraphCalendarClient(new HttpClient(_graph), _ => Task.FromResult("token"), Tokyo, canSearch: false);
+        Assert.Empty(await client.SearchUsersAsync("佐藤", default));
+        Assert.Empty(_graph.Requests);
+
+        ReplyMe("me@example.com");
+        Assert.Equal([new UserInfo("sato@example.com", "Sato", "Sato@example.com")], await client.SearchUsersAsync("Sato@example.com", default));
+        // 自分は、サインイン名で入力しても自分だと分かる
+        ReplyMe("me@example.com");
+        Assert.Equal([new UserInfo("id", "自分", "me@example.com")], await client.SearchUsersAsync("UPN@example.com", default));
+        Assert.All(_graph.Requests, r => Assert.Contains("/v1.0/me?", r.Url));
+
+        _graph.Reply("""{"value":[]}""");
+        await client.GetDetailsAsync("sato@example.com", From, From.AddDays(1), default);
+        Assert.Contains("/users/sato%40example.com/calendar/calendarView?", _graph.Requests[^1].Url);
+    }
+
     private static AppSettings Settings(string mail = "me@example.com") => new()
     {
         Provider = "outlook",

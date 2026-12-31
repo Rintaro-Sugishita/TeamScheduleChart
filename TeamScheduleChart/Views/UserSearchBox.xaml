@@ -7,7 +7,7 @@
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
             <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="検索" Command="{Binding SearchCommand}" />
-            <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" att:TextBoxEx.NullPlaceHolderText="名前かメールアドレス" AutomationProperties.Name="名前かメールアドレス">
+            <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" att:TextBoxEx.NullPlaceHolderText="{Binding Hint, Mode=OneWay}" AutomationProperties.Name="{Binding Hint, Mode=OneWay}">
                 <TextBox.InputBindings>
                     <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
                 </TextBox.InputBindings>

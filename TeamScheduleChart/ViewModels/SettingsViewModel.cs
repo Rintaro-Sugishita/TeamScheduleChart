@@ -192,7 +192,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         // 検索欄は、チームを選んでいるときだけ出している
         var members = SelectedTeam!.Members;
-        if (members.Any(m => m.UserId == user.UserId)) return $"{user.DisplayName} は登録済みです。";
+        if (members.Any(m => m.UserId == user.UserId || m.Mail.Equals(user.Mail, StringComparison.OrdinalIgnoreCase))) return $"{user.DisplayName} は登録済みです。";
         members.Add(new MemberEditor(TeamMember.From(user)));
         return $"{user.DisplayName} を追加しました。";
     }

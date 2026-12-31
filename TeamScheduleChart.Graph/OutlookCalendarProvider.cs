@@ -43,7 +43,7 @@ public sealed class OutlookCalendarProvider(
     {
         var signIn = GetSignIn(values);
         var mail = values[Mail];
-        var client = new GraphCalendarClient(http, signIn.GetTokenAsync, time.LocalTimeZone);
+        var client = new GraphCalendarClient(http, signIn.GetTokenAsync, time.LocalTimeZone, MsalSignIn.Scopes.Contains(MsalSignIn.SearchScope));
 
         GraphUser? signedIn = null;
         if (await signIn.TrySilentAsync(mail, ct))
@@ -55,13 +55,13 @@ public sealed class OutlookCalendarProvider(
             catch (CalendarSignInRequiredException) when (interactive)
             {
             }
-            if (signedIn is not null && IsOwner(signedIn, mail)) return (client, GraphCalendarClient.ToUserInfo(signedIn));
+            if (signedIn is not null && GraphCalendarClient.OwnsMail(signedIn, mail)) return (client, GraphCalendarClient.ToUserInfo(signedIn));
         }
         if (interactive)
         {
             await signIn.SignInAsync(mail, ct);
             signedIn = await client.GetProfileAsync(ct);
-            if (IsOwner(signedIn, mail)) return (client, GraphCalendarClient.ToUserInfo(signedIn));
+            if (GraphCalendarClient.OwnsMail(signedIn, mail)) return (client, GraphCalendarClient.ToUserInfo(signedIn));
         }
         throw new CalendarSignInRequiredException(signedIn is null
             ? "Outlook の予定を見るには、サインインしてください。"
@@ -80,8 +80,4 @@ public sealed class OutlookCalendarProvider(
         }
         return current.SignIn;
     }
-
-    private static bool IsOwner(GraphUser user, string mail) =>
-        mail.Equals(user.Mail, StringComparison.OrdinalIgnoreCase)
-        || mail.Equals(user.UserPrincipalName, StringComparison.OrdinalIgnoreCase);
 }
