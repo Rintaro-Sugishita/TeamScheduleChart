@@ -18,8 +18,10 @@ public sealed class OutlookCalendarProvider(
     public string Description =>
         "会社や学校の Microsoft 365 の予定表に、自分のアカウントでサインインして接続します。"
         + "Microsoft Entra 管理センターでアプリを登録し、認証に「モバイル アプリケーションとデスクトップ アプリケーション」のリダイレクト URI「http://localhost」を加えてください。"
-        + "\n必要なアクセス許可（委任）: " + string.Join("、", MsalSignIn.Scopes);
+        + "\n必要なアクセス許可（委任）: " + string.Join("、", MsalSignIn.Scopes)
+        + (IsReadOnly ? "\n今は読み取り専用です。予定の変更・返事・削除はできません。" : "");
     public bool IsSample => false;
+    public bool IsReadOnly => !MsalSignIn.Scopes.Contains(MsalSignIn.WriteScope);
 
     public IReadOnlyList<ConnectionField> Fields { get; } =
     [

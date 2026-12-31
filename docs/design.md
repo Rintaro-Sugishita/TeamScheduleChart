@@ -200,7 +200,7 @@ Graph の予定表には、アプリとメールボックスの組ごとに、10
 
 @import "design/permissions.table" {#tbl-permissions caption="Graph のアクセス許可（委任）"}
 
-段階 1 は読み取り権限だけで動く（@tbl-permissions）。段階 2 以降は、サインインのときに `Calendars.Read` の代わりに `Calendars.ReadWrite` を求める。管理者の同意が要るかどうかは、導入先のテナントの設定による。
+段階 1 は読み取り権限だけで動く（@tbl-permissions）。段階 2 以降は、サインインのときに `Calendars.Read` の代わりに `Calendars.ReadWrite` を求める。今は導入先で読み取りを確かめるため段階 1 の権限だけを求め、Outlook の予定には変更の操作を出さない。管理者の同意が要るかどうかは、導入先のテナントの設定による。
 
 ---
 

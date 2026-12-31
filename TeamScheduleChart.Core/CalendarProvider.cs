@@ -17,6 +17,9 @@ public interface ICalendarProvider
     /// <summary>架空の予定を返すか。</summary>
     bool IsSample { get; }
 
+    /// <summary>予定の変更・応答・削除をさせないか。</summary>
+    bool IsReadOnly { get; }
+
     /// <summary>接続に要る設定項目。</summary>
     IReadOnlyList<ConnectionField> Fields { get; }
 

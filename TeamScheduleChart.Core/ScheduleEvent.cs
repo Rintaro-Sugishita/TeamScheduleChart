@@ -78,6 +78,9 @@ public sealed record ScheduleEvent
     /// <summary>自分の予定表の予定か。<see cref="ScheduleService"/> が決める。</summary>
     public bool IsMine { get; init; }
 
+    /// <summary>変更する権限の無い接続で得た予定か。<see cref="ScheduleService"/> が決める。</summary>
+    public bool IsReadOnly { get; init; }
+
     public bool IsPrivate { get; init; }
     public BusyStatus Status { get; init; } = BusyStatus.Busy;
 
@@ -96,12 +99,12 @@ public sealed record ScheduleEvent
         : Attendees.Count > 0 ? EventKind.Organized
         : EventKind.Personal;
 
-    public bool CanRespond => Kind == EventKind.Invited;
+    public bool CanRespond => !IsReadOnly && Kind == EventKind.Invited;
 
     /// <summary>招待された予定の変更は自分の予定表にしか反映されず、ほかの参加者とずれるので許さない。</summary>
-    public bool CanEdit => Kind is EventKind.Personal or EventKind.Organized;
+    public bool CanEdit => !IsReadOnly && Kind is EventKind.Personal or EventKind.Organized;
 
-    public bool CanDelete => Kind != EventKind.Others;
+    public bool CanDelete => !IsReadOnly && Kind != EventKind.Others;
 
     /// <summary>期間 [from, to) にかかるか。長さ 0 の予定は開始時刻で判定する。</summary>
     public bool Overlaps(DateTime from, DateTime to) => Start < to && (End > from || Start >= from);

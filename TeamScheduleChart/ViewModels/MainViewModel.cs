@@ -45,7 +45,7 @@ public sealed partial class MainViewModel : ObservableObject
         _store = store;
         _connector = connector;
         _connection = connection;
-        _service = new ScheduleService(connection.Client, connection.Me.UserId, TimeProvider.System);
+        _service = new ScheduleService(connection.Client, connection.Me.UserId, TimeProvider.System, connection.Provider.IsReadOnly);
         _calendars = calendars;
         _me = TeamMember.From(connection.Me);
         Calendar = calendars.Load(settings.Work);

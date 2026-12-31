@@ -21,8 +21,14 @@ public interface IGraphSignIn
 /// <summary>MSAL によるサインイン。トークンは、Windows の利用者ごとの鍵で暗号化して保存する。</summary>
 public sealed class MsalSignIn : IGraphSignIn
 {
+    internal const string WriteScope = "Calendars.ReadWrite";
+
+    /// <summary>
+    /// 要求するアクセス許可。まず読み取りだけで確かめるため、書き込みは求めていない。
+    /// Calendars.Read を <see cref="WriteScope"/> に替えると、予定の変更・応答・削除も使えるようになる。
+    /// </summary>
     public static readonly IReadOnlyList<string> Scopes =
-        ["User.Read", "User.ReadBasic.All", "Calendars.ReadWrite", "Calendars.Read.Shared"];
+        ["User.Read", "User.ReadBasic.All", "Calendars.Read", "Calendars.Read.Shared"];
 
     private const string CompletedPage =
         "<html><head><meta charset='utf-8'><title>TeamScheduleChart</title></head>"

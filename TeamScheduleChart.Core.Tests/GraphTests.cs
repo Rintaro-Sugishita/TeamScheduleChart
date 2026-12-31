@@ -209,6 +209,20 @@ public class GraphTests
     private void ReplyMe(string mail) => _graph.Reply($$"""{"id":"id","displayName":"自分","mail":"{{mail}}","userPrincipalName":"upn@example.com"}""");
 
     [Fact]
+    public async Task 読み取り専用なら自分の予定も変更させない()
+    {
+        Assert.True(Connector(Settings(), new FakeSignIn()).Current.IsReadOnly);
+        _graph.Reply($$"""{"value":[{{Meeting}},{{Meeting.Replace("\"isOrganizer\":false", "\"isOrganizer\":true").Replace("AAMk", "own")}}]}""");
+        var service = new ScheduleService(_client, "me", new FakeTime(new(2026, 12, 14, 0, 0, 0, TimeSpan.Zero)), isReadOnly: true);
+        var events = (await service.GetAsync(new TeamMember { UserId = "me" }, new(2026, 12, 14), new(2026, 12, 15), false, default)).Events;
+
+        Assert.Equal([EventKind.Invited, EventKind.Organized], events.Select(e => e.Kind).Order(Comparer<EventKind>.Create((a, b) => b.CompareTo(a))));
+        Assert.All(events, e => Assert.False(e.CanEdit || e.CanRespond || e.CanDelete));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(events[0], null, default));
+        Assert.Single(_graph.Requests);
+    }
+
+    [Fact]
     public async Task 設定が足りなければ接続しに行かない()
     {
         var settings = Settings();

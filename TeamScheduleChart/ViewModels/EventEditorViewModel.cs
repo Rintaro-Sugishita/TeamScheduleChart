@@ -86,6 +86,7 @@ public sealed partial class EventEditorViewModel : OperationViewModel
             {
                 return IsUndisclosed ? "相手の予定表の設定により、分かる範囲だけを表示しています。"
                     : _original.Kind == EventKind.Invited ? "招待された予定のため、変更できるのは主催者だけです。"
+                    : _original.IsMine ? "読み取り専用で接続しているため、変更はできません。"
                     : "ほかのメンバーの予定のため、変更はできません。";
             }
             var parts = new List<string>();

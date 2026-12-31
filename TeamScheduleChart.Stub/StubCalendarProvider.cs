@@ -8,6 +8,7 @@ public sealed class StubCalendarProvider(TimeProvider time) : ICalendarProvider
     public string Name => "見本データ";
     public string Description => "架空の予定を表示します。どこにも接続せず、変更はアプリを終了すると元に戻ります。";
     public bool IsSample => true;
+    public bool IsReadOnly => false;
     public IReadOnlyList<ConnectionField> Fields => [];
 
     public string? Validate(IReadOnlyDictionary<string, string> values) => null;

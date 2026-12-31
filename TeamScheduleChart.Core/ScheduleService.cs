@@ -16,7 +16,7 @@ public sealed record MemberSchedule(
 /// <summary>
 /// 予定の取得とキャッシュ。キャッシュはメンバーと日の組ごとに、メモリにだけ持つ。
 /// </summary>
-public sealed class ScheduleService(ICalendarClient client, string myUserId, TimeProvider time)
+public sealed class ScheduleService(ICalendarClient client, string myUserId, TimeProvider time, bool isReadOnly = false)
 {
     public static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(10);
 
@@ -221,7 +221,7 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
         {
             e = e with { Start = ToLocal(e.Start), End = ToLocal(e.End) };
         }
-        e = e with { IsMine = isMe };
+        e = e with { IsMine = isMe, IsReadOnly = isReadOnly };
         if (limited)
         {
             e = e with
