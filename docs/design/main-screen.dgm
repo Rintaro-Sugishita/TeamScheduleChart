@@ -3,7 +3,8 @@ free {
   team   [チーム: 開発チーム ▼]
   unit   [日 | 週 | 月]
   period [＜  今日  ＞]
-  hide   [✓ 非稼働日を隠す]
+  reload [更新]
+  hide   [✓ 非稼働を隠す]
   corner [メンバー]
   axis   []
   h9     "9"
@@ -15,7 +16,7 @@ free {
   h15    "15"
   h16    "16"
   h17    "17"
-  name1  [自分]
+  name1  [山田]
   row1   []
   bar1   (定例会議)
   bar2   (設計レビュー)
@@ -32,6 +33,7 @@ layout {
   team   @ ( 20,  20)  200x36
   unit   @ (240,  20)  140x36
   period @ (400,  20)  160x36
+  reload @ (570,  20)   60x36
   hide   @ (640,  20)  200x36
   corner @ ( 20,  80)  120x36
   axis   @ (140,  80)  700x36

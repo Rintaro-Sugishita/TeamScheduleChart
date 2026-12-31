@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- WorkManage.Contracts の対象に合わせる -->
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="FrostNova.Core.Wpf" Version="1.8.0" />
+    <PackageReference Include="FrostNova.Core.Wpf.Controls" Version="1.3.0" />
+    <PackageReference Include="FrostNova.TimeRangeChart.Wpf" Version="1.4.0-dev.1" />
+    <PackageReference Include="WorkManage.Contracts" Version="1.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TeamScheduleChart.Core\TeamScheduleChart.Core.csproj" />
+    <ProjectReference Include="..\TeamScheduleChart.Graph\TeamScheduleChart.Graph.csproj" />
+    <ProjectReference Include="..\TeamScheduleChart.Stub\TeamScheduleChart.Stub.csproj" />
+  </ItemGroup>
+
+</Project>

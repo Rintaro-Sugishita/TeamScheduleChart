@@ -1,0 +1,80 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:fn="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls">
+
+    <!-- 見た目は FrostNova の標準に任せ、ここでは大きさなど、このアプリで変えるところだけを決める。
+         色は ThemeManager が実行中に入れ替えるので、DynamicResource で参照する -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/FrostNovaCustomDictionary.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/TimePickerEditBoxStyle.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <Style TargetType="Button" BasedOn="{StaticResource commonButtonStyle}">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="12,0" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource commonPrimaryButtonStyle}">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="12,0" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Width" Value="30" />
+    </Style>
+
+    <Style TargetType="CheckBox" BasedOn="{StaticResource FrostNovaCheckBoxStyle}">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style TargetType="TextBox" BasedOn="{StaticResource emptyTextBox}">
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style TargetType="ComboBox" BasedOn="{StaticResource FrostNovaComboBoxStyle}">
+        <Setter Property="Height" Value="30" />
+    </Style>
+
+    <Style TargetType="DatePicker" BasedOn="{StaticResource FrostNovaDatePickerStyle}">
+        <Setter Property="Height" Value="30" />
+    </Style>
+
+    <Style TargetType="fn:TimePickerEditBox" BasedOn="{StaticResource defaultFrostNovaTimePickerEditBoxStyle}">
+        <Setter Property="Height" Value="30" />
+    </Style>
+
+    <!-- 別ウィンドウに出るので、画面の書体を引き継がない -->
+    <Style TargetType="ContextMenu" BasedOn="{StaticResource FrostNovaContextMenuStyle}">
+        <Setter Property="FontFamily" Value="Yu Gothic UI" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+
+    <Style TargetType="ToolTip" BasedOn="{StaticResource FrostNovaToolTipStyle}">
+        <Setter Property="FontFamily" Value="Yu Gothic UI" />
+    </Style>
+
+    <!-- 一覧を囲む枠。入力欄にそろえる -->
+    <Style x:Key="ListFrame" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.InputBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+</ResourceDictionary>

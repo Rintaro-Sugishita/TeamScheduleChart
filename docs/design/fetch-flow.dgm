@@ -1,5 +1,7 @@
 flow {
   start        ([期間・チームを選択])
+  cached       {有効な\nキャッシュあり？}
+  show_cached  [キャッシュを表示]
   self         {自分の予定？}
   detail       [詳細取得]
   allowed      {読めた？}
@@ -7,7 +9,9 @@ flow {
   show_detail  [詳細付きで表示]
   show_limited [分かる範囲だけ表示]
 
-  start     --> self
+  start     --> cached
+  cached    --> show_cached "はい"
+  cached    --> self "いいえ・強制リロード"
   self      --> show_detail "はい"
   self      --> detail      "いいえ"
   detail    --> allowed

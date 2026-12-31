@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <!-- nuget.org に出していない版の FrostNova は nuget フォルダに同梱してある -->
+  <PropertyGroup>
+    <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);$(MSBuildThisFileDirectory)nuget</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+  <!-- 隣に FrostNova のリポジトリがあれば、公開前のパッケージをそのローカルフィードから取る -->
+  <PropertyGroup>
+    <FrostNovaLocalFeed>$(MSBuildThisFileDirectory)..\FrostNova\FrostNova\.localNuget</FrostNovaLocalFeed>
+    <RestoreAdditionalProjectSources Condition="Exists('$(FrostNovaLocalFeed)')">$(RestoreAdditionalProjectSources);$(FrostNovaLocalFeed)</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+</Project>

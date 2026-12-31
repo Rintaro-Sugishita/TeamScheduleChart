@@ -2,14 +2,20 @@
 
 | 対象 | 項目 | 説明 |
 |------|------|------|
-| 接続 | `TenantId` | Entra テナントの ID |
-| ^ | `ClientId` | 登録したアプリの ID |
+| 接続 | `Provider` | 使う予定表の種類。初期値は見本データ |
+| ^ | `Connections` | 種類ごとの接続の設定。Outlook では `TenantId`・`ClientId`・`Mail`（自分のメールアドレス） |
 | チーム | `Id` | チームの識別子（GUID） |
 | ^ | `Name` | チーム名 |
+| ^ | `Provider` | メンバーが載っている予定表の種類 |
 | ^ | `Order` | チームの表示順 |
 | メンバー | `UserId` | Entra のユーザー ID |
 | ^ | `Mail` | メールアドレス。空き時間取得で使う |
-| ^ | `DisplayName` | 利用者が付けた表示名。空なら Entra の表示名を使う |
+| ^ | `DisplayName` | 利用者が付けた表示名。空なら `DirectoryName` を使う |
+| ^ | `DirectoryName` | 追加したときの Entra の表示名 |
 | ^ | `Order` | チーム内の表示順 |
-| 表示 | `HideNonWorkingDays` | 予定のない非稼働日を隠すか |
+| 稼働 | `NonWorkingWeekdays` | 非稼働とする曜日。WorkManage の休日が 1 件もない月に使う。初期値は土日 |
+| ^ | `WorkStart` / `WorkEnd` | 始業・終業の時刻。WorkManage の時刻がないときに使う。初期値は 9:00 と 18:00 |
+| ^ | `Breaks` | 休憩の開始と終了の組。複数登録できる。WorkManage の時刻がないときに使う。初期値は 12:00〜13:00 |
+| 表示 | `HideNonWorkingTimes` | 予定のない非稼働日と稼働時間外を隠すか |
 | ^ | `LastTeamId` / `LastViewMode` | 前回開いていたチームと表示単位 |
+| ^ | `Theme` | 配色。Windows に合わせる・ライト・ダークのどれか。初期値は Windows に合わせる |

@@ -1,10 +1,12 @@
 flow LR {
-  wm           [WorkManage]
-  holidays     [(非稼働日\nholidays)]
+  user         ([利用者])
+  wm           [WorkManage\n（任意）]
+  holidays     [(非稼働日・始業終業\nWorkManage のデータ（任意）)]
   settings     [(チーム・表示設定\nsettings.json)]
   ui           [画面\nTeamScheduleChart]
   core         [予定・チームの処理\nTeamScheduleChart.Core]
   graph_client [Graph 接続\nTeamScheduleChart.Graph]
+  stub         [架空の予定\nTeamScheduleChart.Stub]
   entra        [サインイン\nMicrosoft Entra ID]
   graph_api    [予定\nMicrosoft Graph]
 
@@ -12,13 +14,16 @@ flow LR {
     ui
     core
     graph_client
+    stub
   }
 
-  wm           --> ui "ボタンで起動"
-  holidays     --> core
+  user         --> ui "単独で起動"
+  wm           -.-> ui "ボタンで起動"
+  holidays     -.-> core
   settings     <--> core
   ui           --> core
   core         --> graph_client
+  core         -.-> stub "接続できない環境"
   graph_client --> entra
   graph_client <--> graph_api
 }
