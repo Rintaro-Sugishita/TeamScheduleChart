@@ -14,6 +14,8 @@
   <ItemGroup>
     <ProjectReference Include="..\TeamScheduleChart.Core\TeamScheduleChart.Core.csproj" />
     <ProjectReference Include="..\TeamScheduleChart.Graph\TeamScheduleChart.Graph.csproj" />
+    <ProjectReference Include="..\TeamScheduleChart.GoogleCalendar\TeamScheduleChart.GoogleCalendar.csproj" />
+    <ProjectReference Include="..\TeamScheduleChart.Ics\TeamScheduleChart.Ics.csproj" />
     <ProjectReference Include="..\TeamScheduleChart.Stub\TeamScheduleChart.Stub.csproj" />
   </ItemGroup>
 

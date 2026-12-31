@@ -1,26 +1,42 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TeamScheduleChart.Core;
 
 namespace TeamScheduleChart.ViewModels;
 
-/// <summary>予定の詳細編集画面。変更した項目だけを送る。編集できない予定は、読み取り専用で詳細を見せる。</summary>
+/// <summary>予定の詳細編集画面。新しい予定の追加にも使う。変更では、変えた項目だけを送る。編集できない予定は、読み取り専用で詳細を見せる。</summary>
 public sealed partial class EventEditorViewModel : OperationViewModel
 {
     private readonly ScheduleEvent _original;
     private readonly ScheduleService _service;
+    private readonly bool _isNew;
     private DateTime? _lastStart;
+    private (string Content, string Id)? _request;
 
     public EventEditorViewModel(EventBar bar, ScheduleService service, ICalendarClient client)
+        : this(bar.Event, bar, service, client)
     {
-        var e = bar.Event;
+    }
+
+    /// <summary>新しい予定を、指定した時間帯で作り始める。</summary>
+    public EventEditorViewModel(DateTime start, DateTime end, ScheduleService service, ICalendarClient client)
+        : this(new ScheduleEvent { Id = "", Start = start, End = end, IsMine = true, IsOrganizer = true }, null, service, client)
+    {
+    }
+
+    /// <param name="bar">元の予定。新しい予定なら null。</param>
+    private EventEditorViewModel(ScheduleEvent e, EventBar? bar, ScheduleService service, ICalendarClient client)
+    {
+        _isNew = bar is null;
         _original = e;
         _service = service;
         IsReadOnly = !e.CanEdit;
-        Details = IsReadOnly ? [.. CreateDetails(bar)] : [];
+        Details = IsReadOnly && bar is not null ? [.. CreateDetails(bar)] : [];
         Title = IsReadOnly ? e.DisplayTitle : e.Title ?? "";
         Body = e.Body ?? "";
+        Location = e.Location ?? "";
         IsAllDay = e.IsAllDay;
         StartDate = e.Start.Date;
         // 終日の予定の終了は翌日 0:00 なので、最終日に直して示す
@@ -32,13 +48,15 @@ public sealed partial class EventEditorViewModel : OperationViewModel
         {
             OnPropertyChanged(nameof(Notice));
             OnPropertyChanged(nameof(AttendeesHeading));
+            OnPropertyChanged(nameof(ExecuteText));
         };
-        Search = new UserSearch(client, AddAttendee);
+        Search = new UserSearch(client, forCalendars: false, AddAttendee);
         _lastStart = Combine(StartDate, StartTime);
     }
 
     [ObservableProperty] public partial string Title { get; set; }
     [ObservableProperty] public partial string Body { get; set; }
+    [ObservableProperty] public partial string Location { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTime))]
@@ -57,7 +75,8 @@ public sealed partial class EventEditorViewModel : OperationViewModel
     public bool IsEditable => !IsReadOnly;
     public bool IsBodyLocked => IsEditable && _original.IsOnlineMeeting;
     public bool IsBodyReadOnly => IsReadOnly || IsBodyLocked;
-    public string WindowTitle => IsReadOnly ? "予定の詳細" : "予定の編集";
+    public string WindowTitle => IsReadOnly ? "予定の詳細" : _isNew ? "予定の追加" : "予定の編集";
+    public string ExecuteText => !_isNew ? "保存" : Attendees.Count > 0 ? "追加して招待を送る" : "追加";
     public string CloseText => IsReadOnly ? "閉じる" : "キャンセル";
 
     /// <summary>読み取り専用のときに並べる項目。値が無いものは含めない。</summary>
@@ -85,16 +104,22 @@ public sealed partial class EventEditorViewModel : OperationViewModel
             if (IsReadOnly)
             {
                 return IsUndisclosed ? "相手の予定表の設定により、分かる範囲だけを表示しています。"
-                    : _original.Kind == EventKind.Invited ? "招待された予定のため、変更できるのは主催者だけです。"
-                    : _original.IsMine ? "読み取り専用で接続しているため、変更はできません。"
+                    : _original is { IsMine: true, IsReadOnly: true } ? "予定を見るだけの接続のため、変更はできません。"
+                    : _original.Kind == EventKind.Invited ? "主催者の予定表に書き込む権限を確認できないため、変更はできません。"
                     : "ほかのメンバーの予定のため、変更はできません。";
             }
+            if (_isNew) return Attendees.Count > 0 ? "参加者へ招待が届きます。" : "自分の予定表に追加します。参加者を加えると、招待を送れます。";
             var parts = new List<string>();
             if (_original.IsRecurring) parts.Add("定期的な予定のうち、この 1 回だけを変更します。");
-            if (_original.Attendees.Count > 0 || Attendees.Count > 0) parts.Add("保存すると、参加者へ通知が届きます。");
+            if (_original.Kind == EventKind.Invited) parts.Add(OriginalNotice(_original));
+            else if (_original.Attendees.Count > 0 || Attendees.Count > 0) parts.Add("保存すると、参加者へ通知が届きます。");
             return string.Join("", parts);
         }
     }
+
+    /// <summary>招待された予定を変えるときの説明。</summary>
+    public static string OriginalNotice(ScheduleEvent e) =>
+        $"主催者（{e.Organizer}）の予定表にある元の予定を変更し、参加者へ通知が届きます。自分の予定表への反映は、少し遅れることがあります。";
 
     partial void OnStartDateChanged(DateTime? value) => MoveEnd();
     partial void OnStartTimeChanged(TimeSpan? value) => MoveEnd();
@@ -118,8 +143,10 @@ public sealed partial class EventEditorViewModel : OperationViewModel
     {
         if (Attendees.Any(a => string.Equals(a.Mail, user.Mail, StringComparison.OrdinalIgnoreCase)))
             return $"{user.DisplayName} は追加済みです。";
-        // 編集できるのは自分が主催する予定だけで、主催者は参加者に含めない
-        if (user.UserId == _service.MyUserId) return $"{user.DisplayName} は主催者です。";
+        // 主催者は参加者に含めない
+        if (_original.Kind == EventKind.Invited
+            ? string.Equals(user.Mail, _original.OrganizerMail, StringComparison.OrdinalIgnoreCase)
+            : user.UserId == _service.MyUserId) return $"{user.DisplayName} は主催者です。";
         Attendees.Add(new Attendee(user.DisplayName, user.Mail));
         return $"{user.DisplayName} を追加しました。";
     }
@@ -127,6 +154,13 @@ public sealed partial class EventEditorViewModel : OperationViewModel
     public override async Task<bool> ExecuteAsync()
     {
         if (CreateDraft() is not { } draft) return false;
+        if (_isNew)
+        {
+            // 応答が届かずに失敗したときは、追加できていることがある。同じ内容の送り直しで二重にしない
+            var content = JsonSerializer.Serialize(draft);
+            if (_request?.Content != content) _request = (content, Guid.NewGuid().ToString());
+            return await SendAsync(ct => _service.CreateAsync(draft, _request.Value.Id, ct));
+        }
         var changes = EventChanges.Between(_original, draft);
         return changes.IsEmpty || await SendAsync(ct => _service.UpdateAsync(_original, changes, ct));
     }
@@ -161,7 +195,10 @@ public sealed partial class EventEditorViewModel : OperationViewModel
             return null;
         }
         return new EventDraft(Title.Trim() == (_original.Title ?? "").Trim() ? _original.Title ?? "" : Title.Trim(),
-            Body, IsAllDay, start, end, [.. Attendees]);
+            Body, IsAllDay, start, end, [.. Attendees])
+        {
+            Location = Location.Trim() == (_original.Location ?? "").Trim() ? _original.Location ?? "" : Location.Trim(),
+        };
     }
 
     private static bool SameMinute(DateTime a, DateTime b) => a == b.AddTicks(-(b.Ticks % TimeSpan.TicksPerMinute));

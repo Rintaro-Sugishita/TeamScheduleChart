@@ -3,7 +3,9 @@ using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using TeamScheduleChart.Core;
+using TeamScheduleChart.GoogleCalendar;
 using TeamScheduleChart.Graph;
+using TeamScheduleChart.Ics;
 using TeamScheduleChart.Stub;
 using TeamScheduleChart.Themes;
 using TeamScheduleChart.ViewModels;
@@ -42,7 +44,11 @@ public partial class App : Application
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         var connector = new CalendarConnector(
         [
-            new OutlookCalendarProvider(http, (tenant, client) => new MsalSignIn(tenant, client, signInDirectory), TimeProvider.System),
+            new OutlookCalendarProvider(http, (tenant, client, scopes) => new MsalSignIn(tenant, client, scopes, signInDirectory), TimeProvider.System),
+            // 会社のアカウントと混ざらないよう、サインインの情報は別の場所に置く
+            new PersonalOutlookProvider(http, (client, scopes) => new MsalSignIn("consumers", client, scopes, Path.Combine(signInDirectory, "personal")), TimeProvider.System),
+            new GoogleCalendarProvider(http, (id, secret) => new GoogleSignIn(id, secret, signInDirectory)),
+            new IcsCalendarProvider(http, TimeZoneInfo.Local),
             new StubCalendarProvider(TimeProvider.System),
         ], settings);
         var calendars = new WorkManageCalendarProvider(

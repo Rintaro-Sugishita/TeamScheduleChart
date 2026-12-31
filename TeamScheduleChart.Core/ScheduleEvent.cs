@@ -49,6 +49,9 @@ public sealed record Attendee(string Name, string Mail)
     public AttendeeRole Role { get; init; }
 }
 
+/// <summary>ほかの人の予定表にある予定の場所。</summary>
+public sealed record EventOrigin(string Mailbox, string EventId);
+
 /// <summary>
 /// 予定 1 件。
 /// <see cref="ICalendarClient"/> は時刻を UTC で返し、<see cref="ScheduleService"/> が PC の時刻に直す。
@@ -68,6 +71,14 @@ public sealed record ScheduleEvent
     public IReadOnlyList<Attendee> Attendees { get; init; } = [];
 
     public string? Organizer { get; init; }
+    public string? OrganizerMail { get; init; }
+
+    /// <summary>誰の予定表に載っていても同じになる番号。分からなければ null。</summary>
+    public string? SharedId { get; init; }
+
+    /// <summary>招待された予定の、主催者の予定表にある元の予定。それを変える権限があるときだけ入る。</summary>
+    public EventOrigin? Original { get; init; }
+
     public bool IsOrganizer { get; init; }
     public ResponseStatus Response { get; init; }
     public bool IsOnlineMeeting { get; init; }
@@ -101,8 +112,12 @@ public sealed record ScheduleEvent
 
     public bool CanRespond => !IsReadOnly && Kind == EventKind.Invited;
 
-    /// <summary>招待された予定の変更は自分の予定表にしか反映されず、ほかの参加者とずれるので許さない。</summary>
-    public bool CanEdit => !IsReadOnly && Kind is EventKind.Personal or EventKind.Organized;
+    /// <summary>
+    /// 招待された予定は、主催者の予定表にある元の予定を変えられるときだけ許す。
+    /// 自分の予定表のものを変えても、ほかの参加者には反映されずにずれてしまう。
+    /// </summary>
+    public bool CanEdit => !IsReadOnly && (Kind is EventKind.Personal or EventKind.Organized
+        || (Kind == EventKind.Invited && Original is not null));
 
     public bool CanDelete => !IsReadOnly && Kind != EventKind.Others;
 

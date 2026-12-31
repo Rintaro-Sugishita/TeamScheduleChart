@@ -19,11 +19,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         Providers = [.. providers.Select(p => new ProviderEditor(p, settings.ConnectionOf(p.Id)))];
         SelectedProvider = Providers.First(p => p.Id == connection.Provider.Id);
         SignInText = connection.State == ConnectionState.Connected
-            ? $"{connection.Provider.Name} に {connection.Me.DisplayName}（{connection.Me.Mail}）として接続中"
+            ? $"{connection.Provider.Name} に {connection.Me.Label} として接続中"
             : "接続していません";
-        CanSignOut = connection.State == ConnectionState.Connected && connection.Provider.Fields.Count > 0;
+        CanSignOut = connection.State == ConnectionState.Connected && connection.Provider.HasSignIn;
 
-        Search = new UserSearch(connection.Client, AddMember);
+        Search = new UserSearch(connection.Client, forCalendars: true, AddMember);
         foreach (var team in settings.Teams.Where(t => t.Provider == connection.Provider.Id)) Teams.Add(new TeamEditor(team));
         SelectedTeam = Teams.FirstOrDefault(t => t.Id == settings.LastTeamId) ?? Teams.FirstOrDefault();
 
@@ -192,7 +192,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         // 検索欄は、チームを選んでいるときだけ出している
         var members = SelectedTeam!.Members;
-        if (members.Any(m => m.UserId == user.UserId || m.Mail.Equals(user.Mail, StringComparison.OrdinalIgnoreCase))) return $"{user.DisplayName} は登録済みです。";
+        if (members.Any(m => m.UserId == user.UserId || (user.Mail.Length > 0 && m.Mail.Equals(user.Mail, StringComparison.OrdinalIgnoreCase)))) return $"{user.DisplayName} は登録済みです。";
         members.Add(new MemberEditor(TeamMember.From(user)));
         return $"{user.DisplayName} を追加しました。";
     }
@@ -226,7 +226,15 @@ public sealed partial class ConnectionFieldEditor(ConnectionField definition, st
     public string Key => definition.Key;
     public string Label => definition.Label;
     public string Hint => definition.Hint;
+    public bool IsSwitch => definition.IsSwitch;
+    public bool IsText => !IsSwitch;
     [ObservableProperty] public partial string Value { get; set; } = value;
+
+    public bool IsOn
+    {
+        get => Value == ConnectionField.On;
+        set => Value = value ? ConnectionField.On : "";
+    }
 }
 
 public sealed partial class TeamEditor : ObservableObject

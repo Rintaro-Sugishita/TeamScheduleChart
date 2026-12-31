@@ -2,6 +2,8 @@
   <Project Path="TeamScheduleChart/TeamScheduleChart.csproj" />
   <Project Path="TeamScheduleChart.Core/TeamScheduleChart.Core.csproj" />
   <Project Path="TeamScheduleChart.Graph/TeamScheduleChart.Graph.csproj" />
+  <Project Path="TeamScheduleChart.GoogleCalendar/TeamScheduleChart.GoogleCalendar.csproj" />
+  <Project Path="TeamScheduleChart.Ics/TeamScheduleChart.Ics.csproj" />
   <Project Path="TeamScheduleChart.Stub/TeamScheduleChart.Stub.csproj" />
   <Project Path="TeamScheduleChart.Core.Tests/TeamScheduleChart.Core.Tests.csproj" />
 </Solution>

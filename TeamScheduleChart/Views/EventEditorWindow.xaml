@@ -5,6 +5,7 @@
         xmlns:fn="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls"
         xmlns:views="clr-namespace:TeamScheduleChart.Views"
         Title="{Binding WindowTitle}" Width="860" Height="540" MinWidth="760" MinHeight="460"
+        FocusManager.FocusedElement="{Binding ElementName=TitleBox}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Language="ja-JP"
         FontFamily="Yu Gothic UI" FontSize="13" UseLayoutRounding="True"
         Background="{DynamicResource Brush.Surface}" Foreground="{DynamicResource Brush.Text}">
@@ -26,7 +27,7 @@
     <DockPanel Margin="18,14">
         <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
             <Button DockPanel.Dock="Right" MinWidth="88" Margin="8,0,0,0" Content="{Binding CloseText}" IsCancel="True" />
-            <Button DockPanel.Dock="Right" MinWidth="88" Style="{StaticResource PrimaryButton}" Content="保存" Click="OnExecuteClick" IsEnabled="{Binding IsIdle}"
+            <Button DockPanel.Dock="Right" MinWidth="88" Style="{StaticResource PrimaryButton}" Content="{Binding ExecuteText}" Click="OnExecuteClick" IsEnabled="{Binding IsIdle}"
                     Visibility="{Binding IsEditable, Converter={StaticResource BoolToVisibility}}" />
             <Grid Margin="0,0,12,0" VerticalAlignment="Center">
                 <TextBlock Foreground="{DynamicResource Brush.TextSub}" Text="送信しています…" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
@@ -51,10 +52,11 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <TextBlock Style="{StaticResource Label}" Text="タイトル" />
-                <TextBox Grid.Column="1" FontSize="15" MinHeight="34" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsReadOnly}" AutomationProperties.Name="タイトル" />
+                <TextBox x:Name="TitleBox" Grid.Column="1" FontSize="15" MinHeight="34" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsReadOnly}" AutomationProperties.Name="タイトル" />
 
                 <!-- 読み取り専用のときは、日時の入力欄に替えて、分かっている項目を並べる。文字は選んでコピーできる -->
                 <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" ItemsSource="{Binding Details}" Focusable="False">
@@ -84,8 +86,12 @@
                              Visibility="{Binding HasTime, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
 
-                <TextBlock Grid.Row="3" Margin="0,18,0,0" VerticalAlignment="Top" FontWeight="SemiBold" Text="内容" />
-                <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,12,0,0">
+                <TextBlock Grid.Row="3" Margin="0,8,0,0" Style="{StaticResource Label}" Text="場所" Visibility="{Binding IsEditable, Converter={StaticResource BoolToVisibility}}" />
+                <TextBox Grid.Row="3" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="場所"
+                         Visibility="{Binding IsEditable, Converter={StaticResource BoolToVisibility}}" />
+
+                <TextBlock Grid.Row="4" Margin="0,18,0,0" VerticalAlignment="Top" FontWeight="SemiBold" Text="内容" />
+                <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,12,0,0">
                     <TextBlock DockPanel.Dock="Bottom" Margin="0,4,0,0" Foreground="{DynamicResource Brush.TextSub}" TextWrapping="Wrap"
                                Text="オンライン会議の参加情報が消えないよう、内容は変更できません。"
                                Visibility="{Binding IsBodyLocked, Converter={StaticResource BoolToVisibility}}" />

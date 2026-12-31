@@ -252,6 +252,55 @@ public class ScheduleServiceTests
     }
 
     [Fact]
+    public async Task 主催者の予定表を変えられる招待だけ編集を許す()
+    {
+        var start = new DateTime(2026, 12, 14, 1, 0, 0);
+        _client.Events = [Event("a", start) with { IsOrganizer = false }, Event("b", start) with { IsOrganizer = false }, Event("mine", start) with { IsOrganizer = true }];
+        _client.Originals = invited =>
+        {
+            Assert.Equal(["a", "b"], invited.Select(e => e.Id).Order());
+            return new() { ["a"] = new("boss@example.com", "original") };
+        };
+        var events = (await Get(Me, 0, 1)).Events.ToDictionary(e => e.Id);
+
+        Assert.Equal((true, true), (events["a"].CanEdit, events["a"].CanRespond));
+        Assert.False(events["b"].CanEdit);
+        await _service.UpdateAsync(events["a"], new() { Title = "x" }, default);
+        Assert.Equal(["update original"], _client.Writes);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.UpdateAsync(events["b"], new() { Title = "x" }, default));
+
+        // 権限を調べられなくても、予定は見せる
+        _client.Originals = _ => throw new HttpRequestException("失敗");
+        var shown = await Get(Me, 0, 1, force: true);
+        Assert.Equal((3, null), (shown.Events.Count, shown.Error));
+        Assert.All(shown.Events.Where(e => e.Id != "mine"), e => Assert.False(e.CanEdit));
+    }
+
+    [Fact]
+    public async Task 追加は時刻をUTCに直して送り_その日を全員分読み直す()
+    {
+        await Get(Me, 0, 5);
+        await Get(Other, 0, 5);
+        _client.Requests.Clear();
+        await _service.CreateAsync(new("新", "", false, new(2026, 12, 15, 9, 0, 0), new(2026, 12, 15, 10, 0, 0), []), "r1", default);
+
+        Assert.Equal(["create r1"], _client.Writes);
+        Assert.Equal((new DateTime(2026, 12, 15, 0, 0, 0), new DateTime(2026, 12, 15, 1, 0, 0)), (_client.Created!.Start, _client.Created.End));
+        await Get(Me, 0, 1);
+        await Get(Me, 2, 5);
+        Assert.Empty(_client.Requests);
+        await Get(Me, 1, 2);
+        await Get(Other, 1, 2);
+        Assert.Equal(2, _client.Requests.Count);
+
+        await _service.CreateAsync(new("終日", "", true, new(2026, 12, 15), new(2026, 12, 16), []), "r2", default);
+        Assert.Equal(new DateTime(2026, 12, 15), _client.Created.Start);
+        var readOnly = new ScheduleService(_client, "me", _time, isReadOnly: true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => readOnly.CreateAsync(_client.Created, "r3", default));
+        Assert.Equal(2, _client.Writes.Count);
+    }
+
+    [Fact]
     public void 変えた項目だけを取り出す()
     {
         var e = Event("e", new(2026, 12, 14, 10, 0, 0)) with { Body = "1\n2" };
@@ -263,6 +312,9 @@ public class ScheduleServiceTests
         Assert.Empty(changes.Attendees!);
         Assert.Null(changes.Body);
         Assert.Null(changes.Period);
+        Assert.Null(changes.Location);
+        Assert.True(EventChanges.Between(e, same with { Location = "" }).IsEmpty);
+        Assert.Equal("会議室", EventChanges.Between(e, same with { Location = "会議室" }).Location);
 
         Assert.Equal("", EventChanges.Between(e, same with { Body = "" }).Body);
         Assert.Null(EventChanges.Between(e with { IsOnlineMeeting = true }, same with { Body = "" }).Body);
@@ -287,11 +339,23 @@ public class ScheduleServiceTests
         public Task RespondAsync(string eventId, bool accept, string? comment, CancellationToken ct) => Write($"respond {eventId} {accept}");
         public Task CancelAsync(string eventId, string? comment, CancellationToken ct) => Write($"cancel {eventId} {comment}");
         public Task DeleteAsync(string eventId, CancellationToken ct) => Write($"delete {eventId}");
-        public Task UpdateAsync(string eventId, EventChanges changes, CancellationToken ct)
+        public Task UpdateAsync(ScheduleEvent e, EventChanges changes, CancellationToken ct)
         {
             Updated = changes;
-            return Write($"update {eventId}");
+            return Write($"update {e.Original?.EventId ?? e.Id}");
         }
+
+        public EventDraft? Created { get; private set; }
+        public Func<IReadOnlyList<ScheduleEvent>, Dictionary<string, EventOrigin>> Originals { get; set; } = _ => [];
+
+        public Task CreateAsync(EventDraft draft, string requestId, CancellationToken ct)
+        {
+            Created = draft;
+            return Write($"create {requestId}");
+        }
+
+        public Task<IReadOnlyDictionary<string, EventOrigin>> FindOriginalsAsync(IReadOnlyList<ScheduleEvent> invited, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<string, EventOrigin>>(Originals(invited));
 
         public Task<UserInfo> GetMeAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<UserInfo>> SearchUsersAsync(string query, CancellationToken ct) => throw new NotSupportedException();

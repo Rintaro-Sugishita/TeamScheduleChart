@@ -4,7 +4,7 @@
         xmlns:core="clr-namespace:TeamScheduleChart.Core;assembly=TeamScheduleChart.Core"
         xmlns:fn="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls"
         xmlns:views="clr-namespace:TeamScheduleChart.Views"
-        Title="設定" Width="820" Height="580" MinWidth="700" MinHeight="460"
+        Title="設定" Width="820" Height="660" MinWidth="700" MinHeight="460"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Language="ja-JP"
         FontFamily="Yu Gothic UI" FontSize="13" UseLayoutRounding="True"
         Background="{DynamicResource Brush.Window}" Foreground="{DynamicResource Brush.Text}">
@@ -34,9 +34,12 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,0,0,10">
-                                        <TextBlock Width="150" Margin="0,6,0,0" VerticalAlignment="Top" Text="{Binding Label}" />
+                                        <TextBlock Width="150" Margin="0,6,0,0" VerticalAlignment="Top" Text="{Binding Label}"
+                                                   Visibility="{Binding IsText, Converter={StaticResource BoolToVisibility}}" />
                                         <StackPanel>
-                                            <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Label}" />
+                                            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsOn}" Visibility="{Binding IsSwitch, Converter={StaticResource BoolToVisibility}}" />
+                                            <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Label}"
+                                                     Visibility="{Binding IsText, Converter={StaticResource BoolToVisibility}}" />
                                             <TextBlock Margin="2,3,0,0" FontSize="11" Foreground="{DynamicResource Brush.TextSub}" Text="{Binding Hint}" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </DockPanel>

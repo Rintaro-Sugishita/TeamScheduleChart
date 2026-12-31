@@ -57,6 +57,34 @@ public class StubTests
     }
 
     [Fact]
+    public async Task 追加した予定が招待した人にも出て_送り直しても増えない()
+    {
+        var (service, read) = await CreateAsync();
+        var draft = new EventDraft("新しい会議", "", false, new(2026, 12, 15, 19, 0, 0), new(2026, 12, 15, 20, 0, 0), [new("佐藤", "sato@example.com")]) { Location = "会議室 B" };
+        await service.CreateAsync(draft, "r", default);
+        await service.CreateAsync(draft, "r", default);
+
+        var mine = Assert.Single(await read("stub-me"), e => e.Title == "新しい会議");
+        Assert.Equal((EventKind.Organized, new DateTime(2026, 12, 15, 19, 0, 0), "会議室 B"), (mine.Kind, mine.Start, mine.Location));
+        Assert.Single(await read("stub-sato"), e => e.Title == "新しい会議");
+        Assert.DoesNotContain(await read("stub-suzuki"), e => e.Title == "新しい会議");
+        await service.DeleteAsync(mine, null, default);
+        Assert.DoesNotContain(await read("stub-sato"), e => e.Title == "新しい会議");
+    }
+
+    [Fact]
+    public async Task 書き込みを許している主催者の会議は招待された側から変えられる()
+    {
+        var (service, read) = await CreateAsync();
+        var review = (await read("stub-me")).First(e => e.Title == "設計レビュー");
+        Assert.Equal((EventKind.Invited, true), (review.Kind, review.CanEdit));
+        Assert.All((await read("stub-me")).Where(e => e.Title == "採用面接"), e => Assert.False(e.CanEdit));
+
+        await service.UpdateAsync(review, new EventChanges { Title = "変えた会議" }, default);
+        foreach (var id in new[] { "stub-me", "stub-sato", "stub-suzuki" }) Assert.Single(await read(id), e => e.Title == "変えた会議");
+    }
+
+    [Fact]
     public async Task 見本のチームで取得の各経路を通せる()
     {
         var time = new FakeTime(new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero));

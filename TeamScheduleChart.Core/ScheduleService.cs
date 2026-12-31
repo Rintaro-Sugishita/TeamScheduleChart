@@ -79,7 +79,7 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
     public Task RespondAsync(ScheduleEvent e, bool accept, string? comment, CancellationToken ct)
     {
         Require(e.CanRespond);
-        return ChangeAsync(e, null, () => client.RespondAsync(e.Id, accept, comment, ct), ct);
+        return ChangeAsync([PeriodOf(e)], () => client.RespondAsync(e.Id, accept, comment, ct), ct);
     }
 
     public Task UpdateAsync(ScheduleEvent e, EventChanges changes, CancellationToken ct)
@@ -89,14 +89,22 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
         var sent = changes.Period is { IsAllDay: false } p
             ? changes with { Period = p with { Start = ToUtc(p.Start), End = ToUtc(p.End) } }
             : changes;
-        return ChangeAsync(e, changes.Period, () => client.UpdateAsync(e.Id, sent, ct), ct);
+        return ChangeAsync([PeriodOf(e), changes.Period ?? PeriodOf(e)], () => client.UpdateAsync(e, sent, ct), ct);
+    }
+
+    /// <param name="requestId">失敗した後に同じ内容を送り直すときは、同じ番号を渡す。</param>
+    public Task CreateAsync(EventDraft draft, string requestId, CancellationToken ct)
+    {
+        Require(!isReadOnly);
+        var sent = draft.IsAllDay ? draft : draft with { Start = ToUtc(draft.Start), End = ToUtc(draft.End) };
+        return ChangeAsync([new(draft.IsAllDay, draft.Start, draft.End)], () => client.CreateAsync(sent, requestId, ct), ct);
     }
 
     /// <summary>予定を削除する。自分が主催する会議はキャンセルになり、comment を参加者へ送る。</summary>
     public Task DeleteAsync(ScheduleEvent e, string? comment, CancellationToken ct)
     {
         Require(e.CanDelete);
-        return ChangeAsync(e, null, () => e.Kind == EventKind.Organized
+        return ChangeAsync([PeriodOf(e)], () => e.Kind == EventKind.Organized
             ? client.CancelAsync(e.Id, comment, ct)
             : client.DeleteAsync(e.Id, ct), ct);
     }
@@ -106,7 +114,10 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
         if (!allowed) throw new InvalidOperationException("この予定にはその操作を行えません。");
     }
 
-    private async Task ChangeAsync(ScheduleEvent e, EventPeriod? moved, Func<Task> request, CancellationToken ct)
+    private static EventPeriod PeriodOf(ScheduleEvent e) => new(e.IsAllDay, e.Start, e.End);
+
+    /// <param name="affected">変更の前後で予定がある時間帯。</param>
+    private async Task ChangeAsync(IReadOnlyList<EventPeriod> affected, Func<Task> request, CancellationToken ct)
     {
         try
         {
@@ -117,8 +128,7 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
             // 失敗しても反映されていることがあるので、成否によらず読み直させる。
             // 会議はほかのメンバーの予定表にも載っているため、その日の全員分を捨てる
             Interlocked.Increment(ref _version);
-            Forget(e.Start, e.End);
-            if (moved is not null) Forget(moved.Start, moved.End);
+            foreach (var period in affected) Forget(period.Start, period.End);
         }
     }
 
@@ -151,6 +161,8 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
             limited = true;
         }
 
+        if (isMe && !isReadOnly) raw = await AddOriginalsAsync(raw, ct);
+
         if (version != Volatile.Read(ref _version))
         {
             await FetchAsync(member, from, to, ct);
@@ -164,6 +176,23 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
             var start = day.ToDateTime(TimeOnly.MinValue);
             var ofDay = events.Where(e => e.Overlaps(start, start.AddDays(1))).ToList();
             _cache[(member.UserId, day)] = new CachedDay(ofDay, fetchedAt, limited);
+        }
+    }
+
+    /// <summary>招待された予定に、変える権限のある元の予定を付ける。</summary>
+    private async Task<IReadOnlyList<ScheduleEvent>> AddOriginalsAsync(IReadOnlyList<ScheduleEvent> events, CancellationToken ct)
+    {
+        var invited = events.Where(e => !e.IsOrganizer).ToList();
+        if (invited.Count == 0) return events;
+        try
+        {
+            var originals = await SendAsync(MyUserId, () => client.FindOriginalsAsync(invited, ct), ct);
+            return [.. events.Select(e => originals.TryGetValue(e.Id, out var original) ? e with { Original = original } : e)];
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            // 編集できるかどうかが分からないだけなので、予定は見せる
+            return events;
         }
     }
 
@@ -226,7 +255,7 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
         {
             e = e with
             {
-                IsDetailed = false, Attendees = [], Organizer = null, Body = null,
+                IsDetailed = false, Attendees = [], Organizer = null, OrganizerMail = null, Body = null,
                 // 空き時間には終日かどうかの区別が無いので、0:00 から 0:00 までなら終日とみなす
                 IsAllDay = e.IsAllDay || (e.End > e.Start && e.Start.TimeOfDay == TimeSpan.Zero && e.End.TimeOfDay == TimeSpan.Zero),
             };
@@ -234,7 +263,7 @@ public sealed class ScheduleService(ICalendarClient client, string myUserId, Tim
         // 非公開の予定は、画面に出さないだけでなくキャッシュにも中身を残さない
         if (e.IsPrivate && !isMe)
         {
-            e = e with { Title = null, Location = null, Body = null, Attendees = [], Organizer = null };
+            e = e with { Title = null, Location = null, Body = null, Attendees = [], Organizer = null, OrganizerMail = null };
         }
         return e;
     }

@@ -17,8 +17,11 @@ public interface ICalendarProvider
     /// <summary>架空の予定を返すか。</summary>
     bool IsSample { get; }
 
-    /// <summary>予定の変更・応答・削除をさせないか。</summary>
-    bool IsReadOnly { get; }
+    /// <summary>予定の追加・変更・応答・削除をさせないか。</summary>
+    bool IsReadOnly(IReadOnlyDictionary<string, string> values);
+
+    /// <summary>サインインして使うか。</summary>
+    bool HasSignIn => true;
 
     /// <summary>接続に要る設定項目。</summary>
     IReadOnlyList<ConnectionField> Fields { get; }
@@ -40,7 +43,11 @@ public interface ICalendarProvider
     Task SignOutAsync(IReadOnlyDictionary<string, string> values);
 }
 
-public sealed record ConnectionField(string Key, string Label, string Hint);
+/// <param name="IsSwitch">する・しないの選択か。値は、するなら <see cref="On"/>、しないなら空。</param>
+public sealed record ConnectionField(string Key, string Label, string Hint, bool IsSwitch = false)
+{
+    public const string On = "true";
+}
 
 /// <summary>サインインし直さないと続けられない。</summary>
 public sealed class CalendarSignInRequiredException(string message) : Exception(message);
@@ -59,6 +66,8 @@ public enum ConnectionState
 public sealed record CalendarConnection(
     ICalendarProvider Provider, ICalendarClient Client, UserInfo Me, ConnectionState State, string? Problem)
 {
+    public bool IsReadOnly { get; init; }
+
     public static CalendarConnection Disconnected(ICalendarProvider provider, ConnectionState state, string problem) =>
         new(provider, new DisconnectedClient(problem), new UserInfo("", "自分", ""), state, problem);
 
@@ -71,7 +80,8 @@ public sealed record CalendarConnection(
         public Task<IReadOnlyList<ScheduleEvent>> GetDetailsAsync(string userId, DateTime startUtc, DateTime endUtc, CancellationToken ct) => throw Error;
         public Task<IReadOnlyList<ScheduleEvent>> GetFreeBusyAsync(string mail, DateTime startUtc, DateTime endUtc, CancellationToken ct) => throw Error;
         public Task RespondAsync(string eventId, bool accept, string? comment, CancellationToken ct) => throw Error;
-        public Task UpdateAsync(string eventId, EventChanges changes, CancellationToken ct) => throw Error;
+        public Task CreateAsync(EventDraft draft, string requestId, CancellationToken ct) => throw Error;
+        public Task UpdateAsync(ScheduleEvent e, EventChanges changes, CancellationToken ct) => throw Error;
         public Task CancelAsync(string eventId, string? comment, CancellationToken ct) => throw Error;
         public Task DeleteAsync(string eventId, CancellationToken ct) => throw Error;
     }
@@ -100,7 +110,7 @@ public sealed class CalendarConnector(IReadOnlyList<ICalendarProvider> providers
         try
         {
             var (client, me) = await provider.ConnectAsync(values, interactive, ct);
-            return new CalendarConnection(provider, client, me, ConnectionState.Connected, null);
+            return new CalendarConnection(provider, client, me, ConnectionState.Connected, null) { IsReadOnly = provider.IsReadOnly(values) };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

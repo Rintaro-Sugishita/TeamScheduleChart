@@ -11,7 +11,11 @@ internal sealed record GraphUser(string Id, string? DisplayName, string? Mail, s
 internal sealed record GraphEvent(
     string Id, string? Subject, GraphBody? Body, GraphTime Start, GraphTime End, bool IsAllDay, GraphLocation? Location,
     IReadOnlyList<GraphAttendee>? Attendees, GraphRecipient? Organizer, bool IsOrganizer, GraphResponse? ResponseStatus,
-    bool IsOnlineMeeting, string? Type, string? Sensitivity, string? ShowAs);
+    bool IsOnlineMeeting, string? Type, string? Sensitivity, string? ShowAs, string? ICalUId);
+
+internal sealed record GraphEventId(string Id, string? ICalUId);
+internal sealed record GraphCalendar(bool? CanEdit);
+internal sealed record GraphCalendarItem(string Id, string? Name, bool? IsDefaultCalendar);
 
 internal sealed record GraphBody(string? Content);
 internal sealed record GraphTime(string DateTime, string? TimeZone);

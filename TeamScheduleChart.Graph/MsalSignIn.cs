@@ -22,27 +22,19 @@ public interface IGraphSignIn
 public sealed class MsalSignIn : IGraphSignIn
 {
     internal const string RedirectUri = "http://localhost";
-    internal const string WriteScope = "Calendars.ReadWrite";
-    internal const string SearchScope = "User.ReadBasic.All";
-
-    /// <summary>
-    /// 要求するアクセス許可。まず読み取りだけで確かめるため、書き込みは求めていない。
-    /// Calendars.Read を <see cref="WriteScope"/> に替えると、予定の変更・応答・削除も使えるようになる。
-    /// <see cref="SearchScope"/> を加えると、メンバーを名前で検索できるようになる。
-    /// </summary>
-    public static readonly IReadOnlyList<string> Scopes =
-        ["User.Read", "Calendars.Read", "Calendars.Read.Shared"];
 
     private const string CompletedPage =
         "<html><head><meta charset='utf-8'><title>TeamScheduleChart</title></head>"
         + "<body style='font-family:sans-serif;margin:3em'>{0}この画面を閉じて、TeamScheduleChart に戻ってください。</body></html>";
 
     private readonly IPublicClientApplication _app;
+    private readonly IReadOnlyList<string> _scopes;
     private readonly Lazy<Task> _cache;
     private IAccount? _account;
 
-    public MsalSignIn(string tenantId, string clientId, string cacheDirectory)
+    public MsalSignIn(string tenantId, string clientId, IReadOnlyList<string> scopes, string cacheDirectory)
     {
+        _scopes = scopes;
         _app = PublicClientApplicationBuilder.Create(clientId)
             .WithAuthority(AzureCloudInstance.AzurePublic, tenantId)
             .WithRedirectUri(RedirectUri)
@@ -78,7 +70,7 @@ public sealed class MsalSignIn : IGraphSignIn
         try
         {
             // メールアドレスとサインイン名が違う組織もあるので、アカウントは決め打ちせず画面で選ばせる
-            var result = await _app.AcquireTokenInteractive(Scopes)
+            var result = await _app.AcquireTokenInteractive(_scopes)
                 .WithUseEmbeddedWebView(false)
                 .WithSystemWebViewOptions(new SystemWebViewOptions
                 {
@@ -112,7 +104,7 @@ public sealed class MsalSignIn : IGraphSignIn
         if (_account is null) throw new CalendarSignInRequiredException("サインインしていません。");
         try
         {
-            return (await _app.AcquireTokenSilent(Scopes, _account).ExecuteAsync(ct)).AccessToken;
+            return (await _app.AcquireTokenSilent(_scopes, _account).ExecuteAsync(ct)).AccessToken;
         }
         catch (MsalUiRequiredException ex)
         {

@@ -104,6 +104,9 @@ public sealed partial class EventBar : TimeRange
     public bool HasMenu => Event.CanDelete;
     public bool CanRespond => Event.CanRespond;
     public bool CanEdit => Event.CanEdit;
+
+    /// <summary>メニューに「編集」の代わりに「詳細」を出すか。</summary>
+    public bool IsDetailsOnly => !CanEdit;
     public string DeleteText => Event.Kind == EventKind.Organized ? "会議をキャンセル…" : "削除…";
 
     public string TimeText => Format(new EventPeriod(Event.IsAllDay, Event.Start, Event.End));

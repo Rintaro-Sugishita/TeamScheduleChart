@@ -45,9 +45,12 @@ public sealed partial class ConfirmViewModel : OperationViewModel
 
     public static ConfirmViewModel Move(EventBar bar, EventPeriod period, ScheduleService service) => new(bar,
         "時間を変更しますか？",
-        bar.Event.Kind == EventKind.Organized
-            ? $"参加者 {bar.Event.Attendees.Count} 人へ、更新の通知が届きます。"
-            : "自分の予定表の時間を変えます。",
+        bar.Event.Kind switch
+        {
+            EventKind.Organized => $"参加者 {bar.Event.Attendees.Count} 人へ、更新の通知が届きます。",
+            EventKind.Invited => EventEditorViewModel.OriginalNotice(bar.Event),
+            _ => "自分の予定表の時間を変えます。",
+        },
         "変更する", null, false,
         (_, ct) => service.UpdateAsync(bar.Event, new EventChanges { Period = period }, ct))
     {

@@ -1,9 +1,10 @@
 # Graph の委任されたアクセス許可
 
-| 権限 | 用途 | 段階 |
-|------|------|:----:|
-| `User.Read` | サインインと本人の識別 | 1 |
-| `User.ReadBasic.All` | メンバーを名前・メールで検索する | 1 |
-| `Calendars.Read` | 自分の予定と、メンバーの空き時間を読む | 1 |
-| `Calendars.Read.Shared` | 共有された予定表を詳細まで読む | 1 |
-| `Calendars.ReadWrite` | 自分の予定表の編集・応答・削除 | 2 |
+| 権限 | 用途 | 求めるとき |
+|------|------|------|
+| `User.Read` | サインインと本人の識別 | 常に |
+| `Calendars.Read` | 自分の予定と、メンバーの空き時間を読む | 常に（`Calendars.ReadWrite` を求めるときは除く） |
+| `Calendars.Read.Shared` | 共有された予定表を詳細まで読む | 常に（`Calendars.ReadWrite.Shared` を求めるときは除く） |
+| `User.ReadBasic.All` | メンバーを名前・メールで検索する | 「メンバーを名前で検索する」を選んだとき |
+| `Calendars.ReadWrite` | 自分の予定表への追加・編集・応答・削除 | 「予定を追加・変更する」を選んだとき |
+| `Calendars.ReadWrite.Shared` | 主催者の予定表にある元の予定を編集する | 「招待された予定も、主催者が許していれば変更する」を選んだとき |

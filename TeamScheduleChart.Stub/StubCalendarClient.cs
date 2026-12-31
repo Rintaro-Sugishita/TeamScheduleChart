@@ -6,7 +6,7 @@ namespace TeamScheduleChart.Stub;
 /// <summary>
 /// Graph に接続できない環境で使う、架空の予定を返すクライアント。
 /// 予定は人と日付だけで決まるので、何度読んでも同じ内容になる。
-/// 応答・変更・削除はメモリの中だけに反映し、アプリを終了すると元に戻る。
+/// 追加・応答・変更・削除はメモリの中だけに反映し、アプリを終了すると元に戻る。
 /// タイトルに「エラー」を含めて保存すると、更新の失敗を再現する。
 /// </summary>
 public sealed class StubCalendarClient(TimeProvider time) : ICalendarClient
@@ -37,6 +37,9 @@ public sealed class StubCalendarClient(TimeProvider time) : ICalendarClient
     private readonly ConcurrentDictionary<string, bool> _responses = new();
 
     private readonly ConcurrentDictionary<string, bool> _throttled = new();
+
+    /// <summary>予定表への書き込みを自分に許している人。この人が主催する予定は、招待されたものも変えられる。</summary>
+    private const int Sharing = 1;
 
     private sealed record Meeting(int Organizer, ScheduleEvent Event);
 
@@ -118,12 +121,42 @@ public sealed class StubCalendarClient(TimeProvider time) : ICalendarClient
         _responses[eventId] = false;
     }
 
-    public async Task UpdateAsync(string eventId, EventChanges changes, CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, EventOrigin>> FindOriginalsAsync(IReadOnlyList<ScheduleEvent> invited, CancellationToken ct)
+    {
+        var sharing = People[Sharing].User.Mail;
+        return Task.FromResult<IReadOnlyDictionary<string, EventOrigin>>(invited.Where(e => e.OrganizerMail == sharing)
+            .ToDictionary(e => e.Id, e => new EventOrigin(sharing, $"{Sharing}/{KeyOf(e.Id)}")));
+    }
+
+    public async Task CreateAsync(EventDraft draft, string requestId, CancellationToken ct)
     {
         await Task.Delay(Latency, time, ct);
-        if (changes.Title?.Contains("エラー") == true) throw new HttpRequestException("サーバーに接続できませんでした。");
+        FailIfAsked(draft.Title);
+        var id = $"{DateOnly.FromDateTime(draft.Start).DayNumber}-{requestId}";
+        _changed[id] = new Meeting(0, new()
+        {
+            Id = id,
+            Start = draft.Start,
+            End = draft.End,
+            IsAllDay = draft.IsAllDay,
+            Title = draft.Title,
+            Body = draft.Body,
+            Location = draft.Location,
+            Attendees = draft.Attendees,
+        });
+    }
 
-        var key = KeyOf(eventId);
+    private static void FailIfAsked(string? title)
+    {
+        if (title?.Contains("エラー") == true) throw new HttpRequestException("サーバーに接続できませんでした。");
+    }
+
+    public async Task UpdateAsync(ScheduleEvent target, EventChanges changes, CancellationToken ct)
+    {
+        await Task.Delay(Latency, time, ct);
+        FailIfAsked(changes.Title);
+
+        var key = KeyOf(target.Original?.EventId ?? target.Id);
         var meeting = Find(key) ?? throw new HttpRequestException("予定が見つかりません。");
         var e = meeting.Event;
         _changed[key] = meeting with
@@ -132,6 +165,7 @@ public sealed class StubCalendarClient(TimeProvider time) : ICalendarClient
             {
                 Title = changes.Title ?? e.Title,
                 Body = changes.Body ?? e.Body,
+                Location = changes.Location ?? e.Location,
                 IsAllDay = changes.Period?.IsAllDay ?? e.IsAllDay,
                 Start = changes.Period?.Start ?? e.Start,
                 End = changes.Period?.End ?? e.End,
@@ -178,6 +212,7 @@ public sealed class StubCalendarClient(TimeProvider time) : ICalendarClient
         {
             Id = id,
             Organizer = People[meeting.Organizer].User.DisplayName,
+            OrganizerMail = People[meeting.Organizer].User.Mail,
             IsOrganizer = isOrganizer,
             Response = isOrganizer ? ResponseStatus.None : accepted ? ResponseStatus.Accepted : ResponseStatus.NotResponded,
             Status = accepted ? meeting.Event.Status : BusyStatus.Tentative,

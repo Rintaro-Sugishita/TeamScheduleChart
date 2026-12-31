@@ -8,7 +8,7 @@
         xmlns:fn="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls"
         xmlns:views="clr-namespace:TeamScheduleChart.Views"
         xmlns:vm="clr-namespace:TeamScheduleChart.ViewModels"
-        Title="チーム予定表" Width="1280" Height="720" MinWidth="980" MinHeight="420"
+        Title="チーム予定表" Width="1280" Height="720" MinWidth="1080" MinHeight="420"
         WindowStartupLocation="CenterScreen" Language="ja-JP"
         FontFamily="Yu Gothic UI" FontSize="13" UseLayoutRounding="True"
         Background="{DynamicResource Brush.Window}" Foreground="{DynamicResource Brush.Text}">
@@ -37,7 +37,7 @@
             <MenuItem Header="参加を許可…" Click="OnAcceptClick" Visibility="{Binding CanRespond, Converter={StaticResource BoolToVisibility}}" />
             <MenuItem Header="参加を拒否…" Click="OnDeclineClick" Visibility="{Binding CanRespond, Converter={StaticResource BoolToVisibility}}" />
             <MenuItem Header="編集…" InputGestureText="ダブルクリック" Click="OnEditClick" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
-            <MenuItem Header="詳細…" InputGestureText="ダブルクリック" Click="OnEditClick" Visibility="{Binding CanRespond, Converter={StaticResource BoolToVisibility}}" />
+            <MenuItem Header="詳細…" InputGestureText="ダブルクリック" Click="OnEditClick" Visibility="{Binding IsDetailsOnly, Converter={StaticResource BoolToVisibility}}" />
             <Separator />
             <MenuItem Header="{Binding DeleteText}" Click="OnDeleteClick" />
         </ContextMenu>
@@ -278,6 +278,9 @@
         </DataTemplate>
     </Window.Resources>
 
+    <Window.CommandBindings>
+        <CommandBinding Command="New" CanExecute="OnNewCanExecute" Executed="OnNewExecuted" />
+    </Window.CommandBindings>
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding ReloadCommand}" />
         <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding GoPreviousCommand}" />
@@ -312,6 +315,9 @@
                         ToolTip="接続・チーム・稼働時間などの設定" AutomationProperties.Name="設定" />
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" FontSize="14" Margin="0,0,6,0" Content="&#xE72C;"
                         Command="{Binding ReloadCommand}" ToolTip="表示中の予定を読み直す (F5)" AutomationProperties.Name="更新" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="0,0,12,0" Content="予定を追加" Command="New"
+                        ToolTip="自分の予定を追加する (Ctrl+N)。自分の行の空いた所をダブルクリックしても追加できます"
+                        Visibility="{Binding CanCreate, Converter={StaticResource BoolToVisibility}}" />
                 <CheckBox DockPanel.Dock="Right" Margin="0,0,14,0" Content="非稼働を隠す" IsChecked="{Binding HideNonWorking}"
                           ToolTip="予定のない休日と、稼働時間外の時刻を省きます" />
             </DockPanel>
@@ -420,7 +426,7 @@
             <Border Margin="14,12" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
                     Visibility="{Binding HasNoMembers, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock FontSize="15" Text="{Binding EmptyMessage}" />
+                    <TextBlock FontSize="15" Text="このチームにはメンバーがいません。" />
                     <Button Style="{StaticResource PrimaryButton}" Margin="0,14,0,0" HorizontalAlignment="Center" Content="チームを設定" Click="OnSettingsClick" />
                 </StackPanel>
             </Border>

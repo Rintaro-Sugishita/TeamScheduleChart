@@ -6,14 +6,20 @@ flow LR {
   ui           [画面\nTeamScheduleChart]
   core         [予定・チームの処理\nTeamScheduleChart.Core]
   graph_client [Graph 接続\nTeamScheduleChart.Graph]
+  google_client [Google 接続\nTeamScheduleChart.GoogleCalendar]
+  ics_client   [iCalendar の読み込み\nTeamScheduleChart.Ics]
   stub         [架空の予定\nTeamScheduleChart.Stub]
   entra        [サインイン\nMicrosoft Entra ID]
   graph_api    [予定\nMicrosoft Graph]
+  google_api   [サインインと予定\nGoogle]
+  ics_url      [予定\n.ics の URL]
 
   group app "TeamScheduleChart" TB {
     ui
     core
     graph_client
+    google_client
+    ics_client
     stub
   }
 
@@ -23,7 +29,11 @@ flow LR {
   settings     <--> core
   ui           --> core
   core         --> graph_client
+  core         --> google_client
+  core         --> ics_client
   core         -.-> stub "接続できない環境"
   graph_client --> entra
   graph_client <--> graph_api
+  google_client <--> google_api
+  ics_client   <--> ics_url
 }

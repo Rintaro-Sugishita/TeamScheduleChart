@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -11,23 +12,52 @@ namespace TeamScheduleChart.Graph;
 /// <param name="getToken">要求ごとに呼び、有効なアクセストークンを受け取る。</param>
 /// <param name="zone">終日の予定の日付を決めるタイムゾーン。</param>
 /// <param name="canSearch">組織のユーザーを検索する権限があるか。</param>
+/// <param name="canEditShared">ほかの人の予定表でも、相手が許していれば変えてよいか。</param>
+/// <param name="isPersonal">
+/// 個人の Microsoft アカウントか。他人を探すことも空き時間取得もできないので、自分の一覧にある予定表を並べる。
+/// 本人以外の利用者の ID には、予定表の ID を使う。
+/// </param>
 public sealed class GraphCalendarClient(
-    HttpClient http, Func<CancellationToken, Task<string>> getToken, TimeZoneInfo zone, bool canSearch = true) : ICalendarClient
+    HttpClient http, Func<CancellationToken, Task<string>> getToken, TimeZoneInfo zone,
+    bool canSearch = true, bool canEditShared = false, bool isPersonal = false) : ICalendarClient
 {
     private const string Root = "https://graph.microsoft.com/v1.0/";
     private const string UserFields = "id,displayName,mail,userPrincipalName";
     private const string EventFields =
-        "id,subject,body,start,end,isAllDay,location,attendees,organizer,isOrganizer,responseStatus,isOnlineMeeting,type,sensitivity,showAs";
+        "id,subject,body,start,end,isAllDay,location,attendees,organizer,isOrganizer,responseStatus,isOnlineMeeting,type,sensitivity,showAs,iCalUId";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan DefaultRetryAfter = TimeSpan.FromSeconds(10);
 
+    /// <summary>主催者のメールアドレスごとの、その人の予定表を変えられるか。</summary>
+    private readonly ConcurrentDictionary<string, bool> _editable = new(StringComparer.OrdinalIgnoreCase);
+
+    private string? _myId;
+
     public async Task<UserInfo> GetMeAsync(CancellationToken ct) => ToUserInfo(await GetProfileAsync(ct));
 
-    internal Task<GraphUser> GetProfileAsync(CancellationToken ct) =>
-        SendAsync<GraphUser>(HttpMethod.Get, $"me?$select={UserFields}", null, ct);
+    internal async Task<GraphUser> GetProfileAsync(CancellationToken ct)
+    {
+        var user = await SendAsync<GraphUser>(HttpMethod.Get, $"me?$select={UserFields}", null, ct);
+        _myId = user.Id;
+        return user;
+    }
 
-    public bool FindsUsersByMailOnly => !canSearch;
+    public UserLookup UserLookup => canSearch ? UserLookup.NameOrMail : UserLookup.Mail;
+    public UserLookup CalendarLookup => isPersonal ? UserLookup.CalendarName : UserLookup;
+
+    public async Task<IReadOnlyList<UserInfo>> SearchCalendarsAsync(string query, CancellationToken ct)
+    {
+        if (!isPersonal) return await SearchUsersAsync(query, ct);
+        var me = await GetMeAsync(ct);
+        var calendars = await GetAllAsync<GraphCalendarItem>("me/calendars?$select=id,name,isDefaultCalendar&$top=100", ct);
+        return [.. calendars
+            // 既定の予定表は自分の行になるので、自分の名前でも見つかるようにする
+            .Where(c => Contains(c.Name) || (c.IsDefaultCalendar == true && (Contains(me.DisplayName) || Contains(me.Mail))))
+            .Select(c => c.IsDefaultCalendar == true ? me : new UserInfo(c.Id, NullIfEmpty(c.Name) ?? "（名前なし）", ""))];
+
+        bool Contains(string? text) => text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+    }
 
     public async Task<IReadOnlyList<UserInfo>> SearchUsersAsync(string query, CancellationToken ct)
     {
@@ -57,25 +87,74 @@ public sealed class GraphCalendarClient(
     public async Task<IReadOnlyList<ScheduleEvent>> GetDetailsAsync(
         string userId, DateTime startUtc, DateTime endUtc, CancellationToken ct)
     {
-        var events = new List<ScheduleEvent>();
-        var url = $"users/{Uri.EscapeDataString(userId)}/calendar/calendarView"
-            + $"?startDateTime={Format(startUtc)}Z&endDateTime={Format(endUtc)}Z&$select={EventFields}&$top=250";
         try
         {
-            while (url is not null)
-            {
-                var page = await SendAsync<GraphPage<GraphEvent>>(HttpMethod.Get, url, null, ct,
-                    ("Prefer", "outlook.timezone=\"UTC\", outlook.body-content-type=\"text\""));
-                events.AddRange(page.Value.Select(ToEvent));
-                url = page.NextLink;
-            }
+            return [.. (await GetViewAsync<GraphEvent>(userId, startUtc, endUtc, EventFields, ct)).Select(ToEvent)];
         }
         // 共有されていない予定表は、403 のほか 404（見つからない）で返ることもある
-        catch (GraphException ex) when (ex.Status is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        catch (GraphException ex) when (!isPersonal && ex.Status is (HttpStatusCode.Forbidden or HttpStatusCode.NotFound))
         {
             throw new CalendarAccessDeniedException(ex.Message);
         }
-        return events;
+    }
+
+    private Task<List<T>> GetViewAsync<T>(string user, DateTime startUtc, DateTime endUtc, string fields, CancellationToken ct)
+    {
+        var calendar = !isPersonal ? $"users/{Uri.EscapeDataString(user)}/calendar"
+            : user == _myId ? "me/calendar"
+            : $"me/calendars/{Uri.EscapeDataString(user)}";
+        return GetAllAsync<T>($"{calendar}/calendarView?startDateTime={Format(startUtc)}Z&endDateTime={Format(endUtc)}Z&$select={fields}&$top=250", ct);
+    }
+
+    /// <summary>続きのページも読む。</summary>
+    private async Task<List<T>> GetAllAsync<T>(string? url, CancellationToken ct)
+    {
+        var items = new List<T>();
+        while (url is not null)
+        {
+            var page = await SendAsync<GraphPage<T>>(HttpMethod.Get, url, null, ct,
+                ("Prefer", "outlook.timezone=\"UTC\", outlook.body-content-type=\"text\""));
+            items.AddRange(page.Value);
+            url = page.NextLink;
+        }
+        return items;
+    }
+
+    /// <summary>予定の ID は予定表ごとに違うので、主催者の予定表から同じ予定を探す。</summary>
+    public async Task<IReadOnlyDictionary<string, EventOrigin>> FindOriginalsAsync(IReadOnlyList<ScheduleEvent> invited, CancellationToken ct)
+    {
+        var found = new ConcurrentDictionary<string, EventOrigin>();
+        if (!canEditShared) return found;
+        var organizers = invited.Where(e => e.OrganizerMail is not null && e.SharedId is not null)
+            .GroupBy(e => e.OrganizerMail!, StringComparer.OrdinalIgnoreCase);
+        await Parallel.ForEachAsync(organizers, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (events, token) =>
+        {
+            if (!await CanEditCalendarAsync(events.Key, token)) return;
+            // 終日の予定の時刻は UTC ではないので、時差のぶん広げて探す
+            var originals = (await GetViewAsync<GraphEventId>(events.Key,
+                    events.Min(e => e.Start).AddDays(-1), events.Max(e => e.End).AddDays(1), "id,iCalUId", token))
+                .Where(o => o.ICalUId is not null).ToLookup(o => o.ICalUId, o => o.Id);
+            foreach (var e in events)
+            {
+                if (originals[e.SharedId].FirstOrDefault() is { } id) found[e.Id] = new EventOrigin(events.Key, id);
+            }
+        });
+        return found;
+    }
+
+    private async Task<bool> CanEditCalendarAsync(string mail, CancellationToken ct)
+    {
+        if (_editable.TryGetValue(mail, out var known)) return known;
+        try
+        {
+            var calendar = await SendAsync<GraphCalendar>(HttpMethod.Get, $"users/{Uri.EscapeDataString(mail)}/calendar?$select=canEdit", null, ct);
+            return _editable[mail] = calendar.CanEdit == true;
+        }
+        // 共有されていないか、組織の外の人
+        catch (GraphException ex) when (ex.Status is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+        {
+            return _editable[mail] = false;
+        }
     }
 
     public async Task<IReadOnlyList<ScheduleEvent>> GetFreeBusyAsync(
@@ -126,11 +205,31 @@ public sealed class GraphCalendarClient(
         }
     }
 
-    public Task UpdateAsync(string eventId, EventChanges changes, CancellationToken ct)
+    public Task CreateAsync(EventDraft draft, string requestId, CancellationToken ct)
+    {
+        var body = ToBody(new EventChanges
+        {
+            Title = draft.Title,
+            Body = draft.Body,
+            Location = draft.Location,
+            Period = new(draft.IsAllDay, draft.Start, draft.End),
+            Attendees = draft.Attendees,
+        });
+        body["transactionId"] = requestId;
+        return SendAsync(HttpMethod.Post, "me/events", body, ct);
+    }
+
+    public Task UpdateAsync(ScheduleEvent e, EventChanges changes, CancellationToken ct) =>
+        SendAsync(HttpMethod.Patch, e.Original is { } original
+            ? $"users/{Uri.EscapeDataString(original.Mailbox)}/events/{Uri.EscapeDataString(original.EventId)}"
+            : EventUrl(e.Id), ToBody(changes), ct);
+
+    private Dictionary<string, object> ToBody(EventChanges changes)
     {
         var body = new Dictionary<string, object>();
         if (changes.Title is { } title) body["subject"] = title;
         if (changes.Body is { } text) body["body"] = new { contentType = "text", content = text };
+        if (changes.Location is { } location) body["location"] = new { displayName = location };
         if (changes.Period is { } period)
         {
             body["isAllDay"] = period.IsAllDay;
@@ -152,7 +251,7 @@ public sealed class GraphCalendarClient(
                 emailAddress = new { address = a.Mail, name = a.Name },
             });
         }
-        return SendAsync(HttpMethod.Patch, EventUrl(eventId), body, ct);
+        return body;
     }
 
     public Task CancelAsync(string eventId, string? comment, CancellationToken ct) =>
@@ -254,6 +353,8 @@ public sealed class GraphCalendarClient(
                     && !(a.EmailAddress.Address is { } mail && mail.Equals(organizer?.Address, StringComparison.OrdinalIgnoreCase)))
                 .Select(ToAttendee)],
             Organizer = NullIfEmpty(organizer?.Name) ?? NullIfEmpty(organizer?.Address),
+            OrganizerMail = NullIfEmpty(organizer?.Address),
+            SharedId = NullIfEmpty(e.ICalUId),
             IsOrganizer = e.IsOrganizer,
             Response = e.ResponseStatus?.Response switch
             {

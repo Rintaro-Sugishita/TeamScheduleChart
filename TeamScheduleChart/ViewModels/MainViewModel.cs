@@ -11,6 +11,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>日表示の前後移動で、隠す日を飛ばして探す上限。</summary>
     private const int MaxSkipDays = 31;
 
+    /// <summary>新しい予定の開始時刻をそろえる単位。</summary>
+    private static readonly TimeSpan NewEventStep = TimeSpan.FromMinutes(30);
+
     private readonly AppSettings _settings;
     private readonly SettingsStore _store;
     private readonly ScheduleService _service;
@@ -45,7 +48,7 @@ public sealed partial class MainViewModel : ObservableObject
         _store = store;
         _connector = connector;
         _connection = connection;
-        _service = new ScheduleService(connection.Client, connection.Me.UserId, TimeProvider.System, connection.Provider.IsReadOnly);
+        _service = new ScheduleService(connection.Client, connection.Me.UserId, TimeProvider.System, connection.IsReadOnly);
         _calendars = calendars;
         _me = TeamMember.From(connection.Me);
         Calendar = calendars.Load(settings.Work);
@@ -69,6 +72,9 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsConnected => _connection.State == ConnectionState.Connected;
     public bool IsDisconnected => !IsConnected;
 
+    /// <summary>予定を追加できる接続か。</summary>
+    public bool CanCreate => IsConnected && !_connection.IsReadOnly;
+
     /// <summary>接続の途中か。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanConnect), nameof(ApprovalRequest))]
@@ -87,7 +93,7 @@ public sealed partial class MainViewModel : ObservableObject
     public string ConnectText => _connection.State == ConnectionState.Failed ? "もう一度接続" : "サインイン";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNoMembers), nameof(EmptyMessage))]
+    [NotifyPropertyChangedFor(nameof(HasNoMembers))]
     public partial Team? SelectedTeam { get; set; }
 
     [ObservableProperty]
@@ -132,10 +138,7 @@ public sealed partial class MainViewModel : ObservableObject
     public double HeaderHeight => IsMonth ? 28 : 52;
     public double MinRowHeaderWidth => IsMonth ? 72 : 120;
 
-    public bool HasNoMembers => IsTeamView && SelectedTeam is not { Members.Count: > 0 };
-    public string EmptyMessage => SelectedTeam is null
-        ? "チームを登録すると、メンバーの予定がここに並びます。"
-        : "このチームにはメンバーがいません。";
+    public bool HasNoMembers => IsTeamView && SelectedTeam is { Members.Count: 0 };
 
     public string PeriodText
     {
@@ -219,6 +222,35 @@ public sealed partial class MainViewModel : ObservableObject
     public SettingsViewModel CreateSettingsViewModel() => new(_settings, Calendar, _connection, _connector.Providers);
 
     public EventEditorViewModel CreateEditor(EventBar bar) => new(bar, _service, _connection.Client);
+
+    /// <summary>新しい予定の追加画面。表示中の期間に今日があれば次の切りのよい時刻、無ければ最初の稼働日の始業から始める。</summary>
+    public EventEditorViewModel CreateNew()
+    {
+        var (from, to) = Period;
+        var now = DateTime.Now;
+        var today = DateOnly.FromDateTime(now);
+        if (today >= from && today < to) return CreateNew(RoundDown(now) + NewEventStep);
+        var day = from;
+        while (day < to && Calendar.IsNonWorkingDay(day)) day = day.AddDays(1);
+        return CreateNew((day < to ? day : from).ToDateTime(Calendar.Start));
+    }
+
+    /// <summary>行の空いた所から予定を追加する画面。自分の行でなければ null。</summary>
+    /// <param name="axisTime">指した位置の、軸の時刻。</param>
+    public EventEditorViewModel? CreateNewAt(IChartRow row, DateTime axisTime)
+    {
+        var index = Rows.ToList().IndexOf(row);
+        var members = ShownMembers;
+        if (!CanCreate || index < 0) return null;
+        // 月表示の行は日なので、軸からは時刻だけを使う
+        if (row is DayRow day) return members is [var person] && person.UserId == _me.UserId ? CreateNew(day.Day.ToDateTime(TimeOnly.FromDateTime(RoundDown(axisTime)))) : null;
+        return index < members.Count && members[index].UserId == _me.UserId ? CreateNew(RoundDown(axisTime)) : null;
+    }
+
+    private EventEditorViewModel CreateNew(DateTime start) => new(start, start.AddHours(1), _service, _connection.Client);
+
+    private static DateTime RoundDown(DateTime time) => time.AddTicks(-(time.Ticks % NewEventStep.Ticks));
+
     public ConfirmViewModel CreateResponse(EventBar bar, bool accept) => ConfirmViewModel.Respond(bar, accept, _service);
     public ConfirmViewModel CreateDeletion(EventBar bar) => ConfirmViewModel.Delete(bar, _service);
 
@@ -280,7 +312,6 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var team in _settings.Teams.Where(t => t.Provider == _connection.Provider.Id)) Teams.Add(team);
         SelectedTeam = Teams.FirstOrDefault(t => t.Id == selectedId) ?? Teams.FirstOrDefault();
         OnPropertyChanged(nameof(HasNoMembers));
-        OnPropertyChanged(nameof(EmptyMessage));
     }
 
     partial void OnSelectedTeamChanged(Team? value)
@@ -343,12 +374,13 @@ public sealed partial class MainViewModel : ObservableObject
         var team = SelectedTeam;
         var origin = Date;
         var target = origin.AddDays(direction);
-        if (HideNonWorking && team is not null)
+        var members = ShownMembers;
+        if (HideNonWorking && members.Count > 0)
         {
             for (var i = 0; i < MaxSkipDays && Calendar.IsNonWorkingDay(target); i++)
             {
                 var day = target;
-                var schedules = await Task.WhenAll(team.Members.Select(m =>
+                var schedules = await Task.WhenAll(members.Select(m =>
                     _service.GetAsync(m, day, day.AddDays(1), force: false, CancellationToken.None)));
                 // 調べている間に別の操作があれば、そちらを優先する
                 if (SelectedTeam != team || Date != origin || Mode != ViewMode.Day) return;
@@ -359,9 +391,9 @@ public sealed partial class MainViewModel : ObservableObject
         Date = target;
     }
 
-    /// <summary>予定を表示する人。月表示では 1 人だけになる。</summary>
+    /// <summary>予定を表示する人。月表示では 1 人だけになる。チームが無ければ自分だけを出す。</summary>
     private IReadOnlyList<TeamMember> ShownMembers =>
-        !IsMonth ? SelectedTeam?.Members ?? [] : SelectedPerson is { } person ? [person] : [];
+        !IsMonth ? SelectedTeam?.Members ?? [_me] : SelectedPerson is { } person ? [person] : [];
 
     private async Task LoadAsync(bool force, bool keepShown = false)
     {
@@ -486,6 +518,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (IsMonth && failed > 0) parts.Add($"取得に失敗しました。{_results[0]!.Error}");
         else if (failed > 0) parts.Add($"{failed} 人の取得に失敗");
         if (IsMonth && _results is [{ Error: null, IsLimited: true }]) parts.Add("空き時間のみ");
+        if (IsTeamView && SelectedTeam is null) parts.Add("設定でチームを登録できます");
         if (Timeline?.AllDaysHidden == true) parts.Add("この期間はすべて非稼働日です");
         if (Calendar.Warning is { } warning) parts.Add(warning);
         StatusText = string.Join("　", parts);

@@ -3,15 +3,15 @@
 | 対象 | 項目 | 説明 |
 |------|------|------|
 | 接続 | `Provider` | 使う予定表の種類。初期値は見本データ |
-| ^ | `Connections` | 種類ごとの接続の設定。Outlook では `TenantId`・`ClientId`・`Mail`（自分のメールアドレス） |
+| ^ | `Connections` | 種類ごとの接続の設定。Outlook では `TenantId`・`ClientId`・`Mail`（自分のメールアドレス）、個人の Outlook では `ClientId`、Google カレンダーでは `ClientId`・`ClientSecret`、iCalendar では `Url` |
 | チーム | `Id` | チームの識別子（GUID） |
 | ^ | `Name` | チーム名 |
 | ^ | `Provider` | メンバーが載っている予定表の種類 |
 | ^ | `Order` | チームの表示順 |
-| メンバー | `UserId` | Entra のユーザー ID |
-| ^ | `Mail` | メールアドレス。空き時間取得で使う |
+| メンバー | `UserId` | Entra のユーザー ID。Google と個人の Outlook では予定表の ID、iCalendar では URL |
+| ^ | `Mail` | メールアドレス。空き時間取得で使う。分からなければ空 |
 | ^ | `DisplayName` | 利用者が付けた表示名。空なら `DirectoryName` を使う |
-| ^ | `DirectoryName` | 追加したときの Entra の表示名 |
+| ^ | `DirectoryName` | 追加したときの、予定表のサービスでの表示名 |
 | ^ | `Order` | チーム内の表示順 |
 | 稼働 | `NonWorkingWeekdays` | 非稼働とする曜日。WorkManage の休日が 1 件もない月に使う。初期値は土日 |
 | ^ | `WorkStart` / `WorkEnd` | 始業・終業の時刻。WorkManage の時刻がないときに使う。初期値は 9:00 と 18:00 |

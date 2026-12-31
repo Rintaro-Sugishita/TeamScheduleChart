@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using FrostNova.TimeRangeChart.Wpf;
@@ -25,6 +26,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ThemeManager.Follow(this);
+        // 空いた所のクリックは、チャートの中のスクロール領域が処理済みにすることがある
+        Chart.AddHandler(MouseLeftButtonDownEvent, new MouseButtonEventHandler(OnChartMouseDown), handledEventsToo: true);
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is MainViewModel old) old.PropertyChanged -= OnViewModelPropertyChanged;
@@ -234,6 +237,24 @@ public partial class MainWindow : Window
         // チャートに渡すと、2 回目のクリックでドラッグが始まってしまう
         e.Handled = true;
         Dispatcher.BeginInvoke(() => Operate(new EventEditorWindow(), ViewModel.CreateEditor(bar)));
+    }
+
+    private void OnNewCanExecute(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = DataContext is MainViewModel { CanCreate: true };
+
+    private void OnNewExecuted(object sender, ExecutedRoutedEventArgs e) => Operate(new EventEditorWindow(), ViewModel.CreateNew());
+
+    // 自分の行の空いた所をダブルクリックしたら、その時刻から予定を追加する
+    private void OnChartMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2 || e.OriginalSource is not FrameworkElement source || source.DataContext is EventBar
+            || source.TemplatedParent is ScrollBar or Thumb or RepeatButton or Track) return;
+        var body = Chart.GetViewportBounds();
+        var position = e.GetPosition(Chart);
+        // 見出しや、最後の行より下では、前に選んだ行が残っている
+        if (!body.Contains(position) || position.Y > body.Top + Chart.ContentHeight || Chart.SelectedRowItem is not IChartRow row) return;
+        if (ViewModel.CreateNewAt(row, Chart.XToTime(position.X - body.Left)) is not { } editor) return;
+        e.Handled = true;
+        Dispatcher.BeginInvoke(() => Operate(new EventEditorWindow(), editor));
     }
 
     private void OnEditClick(object sender, RoutedEventArgs e) =>

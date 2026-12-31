@@ -1,6 +1,4 @@
 using System.Net;
-using System.Text;
-using System.Text.Json.Nodes;
 using TeamScheduleChart.Graph;
 
 namespace TeamScheduleChart.Core.Tests;
@@ -11,8 +9,11 @@ public class GraphTests
     private static readonly TimeZoneInfo Tokyo = TimeZoneInfo.FindSystemTimeZoneById("Tokyo Standard Time");
     private static readonly DateTime From = new(2026, 12, 13, 15, 0, 0);
 
-    private readonly FakeGraph _graph = new();
+    private readonly FakeServer _graph = new();
     private readonly GraphCalendarClient _client;
+    private IReadOnlyList<string> _scopes = [];
+
+    private static ScheduleEvent Event(string id) => new() { Id = id, Start = new(2026, 12, 14, 1, 0, 0), End = new(2026, 12, 14, 2, 0, 0) };
 
     public GraphTests() => _client = new GraphCalendarClient(new HttpClient(_graph), _ => Task.FromResult("token"), Tokyo);
 
@@ -21,7 +22,7 @@ public class GraphTests
          "body":{"contentType":"text","content":"議題\r\n\r\n"},"location":{"displayName":"会議室 A"},"isOnlineMeeting":true,
          "start":{"dateTime":"2026-12-14T01:00:00.0000000","timeZone":"UTC"},"end":{"dateTime":"2026-12-14T02:00:00.0000000","timeZone":"UTC"},
          "organizer":{"emailAddress":{"name":"佐藤","address":"sato@example.com"}},"isOrganizer":false,
-         "responseStatus":{"response":"notResponded","time":"0001-01-01T00:00:00Z"},
+         "iCalUId":"uid-1","responseStatus":{"response":"notResponded","time":"0001-01-01T00:00:00Z"},
          "attendees":[{"type":"required","emailAddress":{"name":"佐藤","address":"Sato@example.com"}},
                       {"type":"optional","emailAddress":{"name":"鈴木","address":"suzuki@example.com"}},
                       {"type":"resource","emailAddress":{"name":"会議室 A","address":"room-a@example.com"}}]}
@@ -44,6 +45,7 @@ public class GraphTests
         Assert.Equal(("定例", "会議室 A", "議題", "佐藤"), (e.Title, e.Location, e.Body, e.Organizer));
         Assert.Equal(new DateTime(2026, 12, 14, 1, 0, 0), e.Start);
         Assert.Equal((ResponseStatus.NotResponded, BusyStatus.Tentative, true, true), (e.Response, e.Status, e.IsRecurring, e.IsOnlineMeeting));
+        Assert.Equal(("sato@example.com", "uid-1"), (e.OrganizerMail, e.SharedId));
         // 主催者は参加者に含めない
         Assert.Equal([AttendeeRole.Optional, AttendeeRole.Resource], e.Attendees.Select(a => a.Role));
 
@@ -132,7 +134,7 @@ public class GraphTests
     public async Task 変更した項目だけを送る()
     {
         _graph.Reply("{}");
-        await _client.UpdateAsync("AAMk/1+2=", new EventChanges { Title = "新" }, default);
+        await _client.UpdateAsync(Event("AAMk/1+2="), new EventChanges { Title = "新" }, default);
         var request = _graph.Requests[0];
         Assert.Equal("PATCH", request.Method);
         Assert.EndsWith("/me/events/AAMk%2F1%2B2%3D", request.Url);
@@ -143,9 +145,9 @@ public class GraphTests
     public async Task 時間は時刻ありならUTC_終日なら自分のタイムゾーンで送る()
     {
         _graph.Reply("{}");
-        await _client.UpdateAsync("e", new EventChanges { Period = new(false, new(2026, 12, 14, 1, 0, 0), new(2026, 12, 14, 2, 0, 0)) }, default);
+        await _client.UpdateAsync(Event("e"), new EventChanges { Period = new(false, new(2026, 12, 14, 1, 0, 0), new(2026, 12, 14, 2, 0, 0)) }, default);
         _graph.Reply("{}");
-        await _client.UpdateAsync("e", new EventChanges { Period = new(true, new(2026, 12, 14), new(2026, 12, 15)) }, default);
+        await _client.UpdateAsync(Event("e"), new EventChanges { Period = new(true, new(2026, 12, 14), new(2026, 12, 15)) }, default);
 
         var (timed, allDay) = (_graph.Requests[0].Body!, _graph.Requests[1].Body!);
         Assert.Equal(("2026-12-14T01:00:00", "UTC", false), ((string?)timed["start"]!["dateTime"], (string?)timed["start"]!["timeZone"], (bool)timed["isAllDay"]!));
@@ -156,7 +158,7 @@ public class GraphTests
     public async Task 参加者の種類を保って送る()
     {
         _graph.Reply("{}");
-        await _client.UpdateAsync("e", new EventChanges
+        await _client.UpdateAsync(Event("e"), new EventChanges
         {
             Attendees = [new("会議室", "room@example.com") { Role = AttendeeRole.Resource }, new("鈴木", "suzuki@example.com")],
         }, default);
@@ -200,7 +202,6 @@ public class GraphTests
     [Fact]
     public async Task 検索の権限が無ければメールアドレスをそのまま使う()
     {
-        Assert.DoesNotContain("User.ReadBasic.All", MsalSignIn.Scopes);
         var client = new GraphCalendarClient(new HttpClient(_graph), _ => Task.FromResult("token"), Tokyo, canSearch: false);
         Assert.Empty(await client.SearchUsersAsync("佐藤", default));
         Assert.Empty(_graph.Requests);
@@ -224,14 +225,87 @@ public class GraphTests
     };
 
     private CalendarConnector Connector(AppSettings settings, FakeSignIn signIn) =>
-        new([new OutlookCalendarProvider(new HttpClient(_graph), (_, _) => signIn, TimeProvider.System)], settings);
+        new([new OutlookCalendarProvider(new HttpClient(_graph), (_, _, scopes) => { _scopes = scopes; return signIn; }, TimeProvider.System)], settings);
 
     private void ReplyMe(string mail) => _graph.Reply($$"""{"id":"id","displayName":"自分","mail":"{{mail}}","userPrincipalName":"upn@example.com"}""");
+
+    [Theory]
+    [InlineData("", true, "User.Read,Calendars.Read,Calendars.Read.Shared")]
+    [InlineData("CanSearch", true, "User.Read,User.ReadBasic.All,Calendars.Read,Calendars.Read.Shared")]
+    [InlineData("CanEdit", false, "User.Read,Calendars.ReadWrite,Calendars.Read.Shared")]
+    [InlineData("CanSearch,CanEdit,CanEditShared", false, "User.Read,User.ReadBasic.All,Calendars.ReadWrite,Calendars.ReadWrite.Shared")]
+    public async Task 選んだ機能に要る権限だけを求める(string features, bool isReadOnly, string expected)
+    {
+        var settings = Settings();
+        foreach (var f in features.Split(',', StringSplitOptions.RemoveEmptyEntries)) settings.Connections["outlook"][f] = "true";
+        var connector = Connector(settings, new FakeSignIn());
+        ReplyMe("me@example.com");
+        var c = await connector.ConnectAsync(true, default);
+
+        Assert.Equal((ConnectionState.Connected, isReadOnly), (c.State, c.IsReadOnly));
+        Assert.Equal(expected.Split(','), _scopes);
+        Assert.Equal(features.Contains("CanSearch") ? UserLookup.NameOrMail : UserLookup.Mail, c.Client.CalendarLookup);
+        Assert.Contains(expected.Replace(",", "、") + "\n", connector.ApprovalRequest!.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task 招待の変更だけを選ぶことはできない()
+    {
+        var settings = Settings();
+        settings.Connections["outlook"]["CanEditShared"] = "true";
+        Assert.Equal(ConnectionState.NotConfigured, (await Connector(settings, new FakeSignIn()).ConnectAsync(true, default)).State);
+    }
+
+    [Fact]
+    public async Task 書き込みを許している主催者の予定表から元の予定を探して変える()
+    {
+        var client = new GraphCalendarClient(new HttpClient(_graph), _ => Task.FromResult("token"), Tokyo, canEditShared: true);
+        var invited = Event("mine") with { OrganizerMail = "boss@example.com", SharedId = "u1" };
+        _graph.Reply("""{"canEdit":true}""");
+        _graph.Reply("""{"value":[{"id":"x","iCalUId":"u0"},{"id":"o/1","iCalUId":"u1"}]}""");
+        var original = Assert.Single(await client.FindOriginalsAsync([invited, Event("別") with { OrganizerMail = "BOSS@example.com", SharedId = "u9" }], default));
+        Assert.Equal(("mine", new EventOrigin("boss@example.com", "o/1")), (original.Key, original.Value));
+        Assert.EndsWith("/users/boss%40example.com/calendar?$select=canEdit", _graph.Requests[0].Url);
+        Assert.Contains("/users/boss%40example.com/calendar/calendarView?startDateTime=2026-12-13T01:00:00Z&endDateTime=2026-12-15T02:00:00Z&", _graph.Requests[1].Url);
+
+        _graph.Reply("{}");
+        await client.UpdateAsync(invited with { Original = original.Value }, new EventChanges { Location = "会議室" }, default);
+        Assert.EndsWith("/users/boss%40example.com/events/o%2F1", _graph.Requests[2].Url);
+        Assert.Equal("会議室", (string?)_graph.Requests[2].Body!["location"]!["displayName"]);
+    }
+
+    [Theory]
+    [InlineData("""{"canEdit":false}""", HttpStatusCode.OK)]
+    [InlineData("{}", HttpStatusCode.Forbidden)]
+    [InlineData("{}", HttpStatusCode.NotFound)]
+    public async Task 書き込めない主催者は一度だけ調べる(string reply, HttpStatusCode status)
+    {
+        var client = new GraphCalendarClient(new HttpClient(_graph), _ => Task.FromResult("token"), Tokyo, canEditShared: true);
+        ScheduleEvent[] invited = [Event("mine") with { OrganizerMail = "boss@example.com", SharedId = "u1" }];
+        _graph.Reply(reply, status);
+        Assert.Empty(await client.FindOriginalsAsync(invited, default));
+        Assert.Empty(await client.FindOriginalsAsync(invited, default));
+        Assert.Single(_graph.Requests);
+
+        // 権限を選んでいなければ、調べもしない
+        Assert.Empty(await _client.FindOriginalsAsync(invited, default));
+        Assert.Single(_graph.Requests);
+    }
+
+    [Fact]
+    public async Task 追加は要求の番号を付けて全項目を送る()
+    {
+        _graph.Reply("{}", HttpStatusCode.Created);
+        await _client.CreateAsync(new("打ち合わせ", "議題", false, new(2026, 12, 14, 1, 0, 0), new(2026, 12, 14, 2, 0, 0), [new("鈴木", "suzuki@example.com")]) { Location = "会議室" }, "r1", default);
+        var request = _graph.Requests[0];
+        Assert.Equal(("POST", "https://graph.microsoft.com/v1.0/me/events"), (request.Method, request.Url));
+        Assert.Equal(["attendees", "body", "end", "isAllDay", "location", "start", "subject", "transactionId"], request.Body!.AsObject().Select(p => p.Key).Order());
+        Assert.Equal(("r1", "2026-12-14T01:00:00"), ((string?)request.Body["transactionId"], (string?)request.Body["start"]!["dateTime"]));
+    }
 
     [Fact]
     public async Task 読み取り専用なら自分の予定も変更させない()
     {
-        Assert.True(Connector(Settings(), new FakeSignIn()).Current.IsReadOnly);
         _graph.Reply($$"""{"value":[{{Meeting}},{{Meeting.Replace("\"isOrganizer\":false", "\"isOrganizer\":true").Replace("AAMk", "own")}}]}""");
         var service = new ScheduleService(_client, "me", new FakeTime(new(2026, 12, 14, 0, 0, 0, TimeSpan.Zero)), isReadOnly: true);
         var events = (await service.GetAsync(new TeamMember { UserId = "me" }, new(2026, 12, 14), new(2026, 12, 15), false, default)).Events;
@@ -335,6 +409,47 @@ public class GraphTests
         }
     }
 
+    [Theory]
+    [InlineData("", "User.Read Calendars.Read Calendars.Read.Shared")]
+    [InlineData("true", "User.Read Calendars.ReadWrite Calendars.Read.Shared")]
+    public async Task 個人のアカウントでは_自分の一覧の予定表を並べる(string canEdit, string scopes)
+    {
+        const string Me = """{"id":"me","displayName":"試験 花子","mail":null,"userPrincipalName":"me@example.com"}""";
+        const string Calendars = """{"value":[{"id":"c1","name":"予定表","isDefaultCalendar":true},{"id":"c/2=","name":"家族の予定表","isDefaultCalendar":false}]}""";
+        const string Events = """{"value":[]}""";
+        var settings = new AppSettings
+        {
+            Provider = "outlook-personal",
+            Connections = { ["outlook-personal"] = new() { ["ClientId"] = Guid.Empty.ToString(), ["CanEdit"] = canEdit } },
+        };
+        var signIn = new FakeSignIn();
+        var connector = new CalendarConnector([new PersonalOutlookProvider(new HttpClient(_graph), (_, s) => { _scopes = s; return signIn; }, TimeProvider.System)], settings);
+        Assert.Equal(ConnectionState.SignInRequired, (await connector.ConnectAsync(false, default)).State);
+
+        _graph.Reply(Me);
+        var c = await connector.ConnectAsync(true, default);
+        Assert.Equal((ConnectionState.Connected, canEdit == "", new UserInfo("me", "試験 花子", "me@example.com")), (c.State, c.IsReadOnly, c.Me));
+        Assert.Equal(scopes, string.Join(" ", _scopes));
+        Assert.Null(connector.ApprovalRequest);
+        Assert.Equal((UserLookup.CalendarName, UserLookup.Mail), (c.Client.CalendarLookup, c.Client.UserLookup));
+
+        _graph.Reply(Me);
+        _graph.Reply(Calendars);
+        Assert.Equal([c.Me, new UserInfo("c/2=", "家族の予定表", "")], await c.Client.SearchCalendarsAsync("予定表", default));
+
+        _graph.Reply(Events);
+        await c.Client.GetDetailsAsync("me", From, From.AddDays(1), default);
+        Assert.Contains("/v1.0/me/calendar/calendarView?", _graph.Requests[^1].Url);
+        _graph.Reply(Events);
+        await c.Client.GetDetailsAsync("c/2=", From, From.AddDays(1), default);
+        Assert.Contains("/v1.0/me/calendars/c%2F2%3D/calendarView?", _graph.Requests[^1].Url);
+
+        // 空き時間取得は使えないので、切り替えずに失敗を伝える
+        _graph.Reply("""{"error":{"code":"ErrorItemNotFound","message":"x"}}""", HttpStatusCode.NotFound);
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => c.Client.GetDetailsAsync("c/2=", From, From.AddDays(1), default));
+        Assert.IsNotType<CalendarAccessDeniedException>(ex);
+    }
+
     private sealed class FakeSignIn : IGraphSignIn
     {
         public bool IsSignedIn { get; set; }
@@ -349,29 +464,6 @@ public class GraphTests
             Interactive++;
             IsSignedIn = true;
             return Task.CompletedTask;
-        }
-    }
-
-    private sealed record Sent(string Method, string Url, string Headers, JsonNode? Body);
-
-    /// <summary>用意した応答を順に返す。尽きたら接続の失敗にする。</summary>
-    private sealed class FakeGraph : HttpMessageHandler
-    {
-        private readonly Queue<HttpResponseMessage> _replies = new();
-        public List<Sent> Requests { get; } = [];
-
-        public void Reply(string body, HttpStatusCode status = HttpStatusCode.OK, int? retryAfter = null)
-        {
-            var response = new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
-            if (retryAfter is { } s) response.Headers.RetryAfter = new(TimeSpan.FromSeconds(s));
-            _replies.Enqueue(response);
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            var body = request.Content is null ? null : JsonNode.Parse(await request.Content.ReadAsStringAsync(ct));
-            Requests.Add(new(request.Method.Method, request.RequestUri!.AbsoluteUri, string.Join("\n", request.Headers.SelectMany(h => h.Value)), body));
-            return _replies.TryDequeue(out var reply) ? reply : throw new HttpRequestException("offline");
         }
     }
 }
